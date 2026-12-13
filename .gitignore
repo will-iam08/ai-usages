@@ -1,0 +1,14 @@
+.DS_Store
+DerivedData*/
+dist/
+build/
+*.xcuserstate
+xcuserdata/
+design-qa.md
+# Type hints `herdr-app check` drops into a mod folder
+integrations/herdr/mods/*/gpui-kit.d.ts
+integrations/herdr/mods/*/jsconfig.json
+.build/
+
+# Local work ledger
+.superpowers/
