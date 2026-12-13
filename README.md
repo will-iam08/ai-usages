@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-icon-dark.png">
-    <img src="docs/images/app-icon-light.png" width="112" alt="AI Usage app icon: three usage bars">
+    <img src="docs/images/app-icon-light.png" width="112" alt="AI Usages app icon: three usage bars">
   </picture>
 </p>
 
-<h1 align="center">AI Usage</h1>
+<h1 align="center">AI Usages</h1>
 
 <p align="center">
   <b>Every AI coding limit, right in your menu bar.</b><br>
@@ -21,17 +21,17 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
-    <img src="docs/images/hero-light.webp" width="880" alt="AI Usage open below its menu bar item. Claude Code has 62% of its session and 36% of its weekly limit left, with extra usage and two banked resets. Codex has 88% and 74% left with three banked resets.">
+    <img src="docs/images/hero-light.webp" width="880" alt="AI Usages open below its menu bar item. Claude Code has 62% of its session and 36% of its weekly limit left, with extra usage and two banked resets. Codex has 88% and 74% left with three banked resets.">
   </picture>
 </p>
 
-Coding agents stop mid-task when a limit runs out. AI Usage keeps the numbers
+Coding agents stop mid-task when a limit runs out. AI Usages keeps the numbers
 one glance away: what's left of every session and weekly limit, when each one
 resets, and how many banked resets you can still spend. It reuses the logins
 your tools already have, so there is nothing to set up.
 
 - **Nothing to set up.** No account, API key, or password. If you're signed in
-  to a tool, AI Usage can read its limits.
+  to a tool, AI Usages can read its limits.
 - **Private.** It talks only to each provider's own usage endpoint. No
   analytics, no servers of ours, no usage history.
 - **Light.** Measured under 1% CPU between refreshes. The panel is released as
@@ -49,7 +49,7 @@ This is a fork of [burakgon/ai-usage-menubar](https://github.com/burakgon/ai-usa
 scripts/build_app.sh
 ```
 
-Builds with SwiftPM, packs `AI Usage.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usage first.
+Builds with SwiftPM, packs `AI Usage.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usages first.
 
 ### What changed from upstream
 
@@ -63,7 +63,7 @@ Builds with SwiftPM, packs `AI Usage.app` (menu bar only, signed ad hoc, not not
 - Tests moved to Swift Testing in `Tests/AIUsageTests/`. Upstream's XCTest suites remain in `AIUsageTests/` and do not run on Command Line Tools; two of them (the store and the menu-bar label) are ported.
 - Every provider talks to a fixed host that `SourceHygieneTests` checks, except Devin, which sends its key to the server named in its own `credentials.toml`.
 
-On a Mac with a notch, macOS hides any menu bar item that does not fit. If AI Usage is missing from the bar, make room (hold Command and drag another icon out) or run `open "$HOME/Applications/AI Usage.app" --args --show-panel`.
+On a Mac with a notch, macOS hides any menu bar item that does not fit. If AI Usages is missing from the bar, make room (hold Command and drag another icon out) or run `open "$HOME/Applications/AI Usage.app" --args --show-panel`.
 
 ### Launch arguments
 
@@ -118,7 +118,7 @@ between what's left and what's used right in the panel.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.webp">
-    <img src="docs/images/settings-light.webp" width="880" alt="AI Usage settings in the menu bar panel: a switch to track each tool, a switch to show it in the menu bar, and checkboxes for its limits, followed by number, refresh, and startup options.">
+    <img src="docs/images/settings-light.webp" width="880" alt="AI Usages settings in the menu bar panel: a switch to track each tool, a switch to show it in the menu bar, and checkboxes for its limits, followed by number, refresh, and startup options.">
   </picture>
 </p>
 
@@ -148,13 +148,13 @@ time.
 ## Share with other apps
 
 <p align="center">
-  <img src="integrations/herdr/preview.png" width="880" alt="AI Usage's limits in Herdr: a Usage section in the sidebar lists Claude, Codex and Antigravity, each with its plan and a line per limit showing a small bar, when it resets and the percent left. Beside it, a dialog shows every limit with larger percentages and reset times.">
+  <img src="integrations/herdr/preview.png" width="880" alt="AI Usages's limits in Herdr: a Usage section in the sidebar lists Claude, Codex and Antigravity, each with its plan and a line per limit showing a small bar, when it resets and the percent left. Beside it, a dialog shows every limit with larger percentages and reset times.">
 </p>
 
-Turn on **Share with other apps** in Settings and AI Usage saves the limits
+Turn on **Share with other apps** in Settings and AI Usages saves the limits
 it shows to a private file on your Mac. Shell prompts, status bars, widgets
 and terminals can read it without ever touching your sign-ins. The
-[AI Usage Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
+[AI Usages Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
 writes the same file on Linux. The [Herdr](https://herdr.dev) mod in
 [integrations/herdr](integrations/herdr) puts the limits of whichever
 computer the selected space runs on in its sidebar.
@@ -163,9 +163,9 @@ The file and its format are documented in [docs/sharing.md](docs/sharing.md).
 
 ## Privacy
 
-- AI Usage reads the credentials your tools already saved on this Mac. It never
+- AI Usages reads the credentials your tools already saved on this Mac. It never
   asks for a key, a password, or an account.
-- Requests go only to each provider's own usage endpoint. There is no AI Usage
+- Requests go only to each provider's own usage endpoint. There is no AI Usages
   server, analytics, or telemetry.
 - Tokens are never printed, logged, or sent anywhere else.
 - It's read-only. Resets are shown but never redeemed, and nothing in your
@@ -174,7 +174,7 @@ The file and its format are documented in [docs/sharing.md](docs/sharing.md).
   the last values stay visible and are marked stale.
 - **Share with other apps** is off until you turn it on. Then the latest
   reading is also saved to a file only your user can read, without any token,
-  and removed when you turn sharing off or quit AI Usage.
+  and removed when you turn sharing off or quit AI Usages.
 
 The exact provider contracts are documented in
 [docs/provider-contracts.md](docs/provider-contracts.md).
@@ -269,6 +269,6 @@ belong to their owners and don't imply endorsement.
 
 ## License
 
-AI Usage is available under the [MIT License](LICENSE). Changes in this fork use the same license.
+AI Usages is available under the [MIT License](LICENSE). Changes in this fork use the same license.
 
 ---
