@@ -81,7 +81,7 @@ namespace AIUsages.Windows {
         private readonly Border sheet;
         private readonly Grid chrome;
         private readonly StackPanel providers;
-        private Button refresh, modeLeft, modeUsed;
+        private Button refresh, modeLeft, modeUsed, system;
         private List<Quota> codex = new List<Quota>(), claude = new List<Quota>(), agy = new List<Quota>();
         private string codexStatus = "Checking the local Codex CLI";
         private string agyStatus = "Checking the local Antigravity CLI";
@@ -120,6 +120,7 @@ namespace AIUsages.Windows {
             providers = new StackPanel { Margin = new Thickness(17, 2, 17, 5) };
             scroll = new ScrollViewer { Content = providers, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            chrome.ClipToBounds = true; // Keep sliding page edges inside the panel.
             Grid.SetRow(scroll, 1);
             chrome.Children.Add(scroll);
             PaintShell();
@@ -142,12 +143,12 @@ namespace AIUsages.Windows {
             };
             StateChanged += delegate {
                 SyncSystemSampling();
-                if (WindowState == WindowState.Minimized) PanelMotion.Reset(chrome);
-                else if (IsVisible && !test) PanelMotion.Open(chrome);
+                if (WindowState == WindowState.Minimized) PanelMotion.Reset(sheet);
+                else if (IsVisible && !test) PanelMotion.Open(sheet, chrome);
             };
             IsVisibleChanged += delegate {
                 SyncSystemSampling();
-                if (IsVisible && !test) PanelMotion.Open(chrome);
+                if (IsVisible && !test) PanelMotion.Open(sheet, chrome);
             };
             Closed += delegate { timer.Stop(); systemTimer.Stop(); };
             KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape && !test) HideAnimated(); };
@@ -232,16 +233,9 @@ namespace AIUsages.Windows {
             tools.Children.Add(refresh);
             tools.Children.Add(glass);
             tools.Children.Add(pin);
-            var system = ActionButton(systemView ? "AI Usage" : "System", 80, systemView);
+            system = ActionButton(systemView ? "AI Usage" : "System", 80, systemView);
             AutomationProperties.SetName(system, systemView ? "Return to AI usage" : "Show system memory monitor");
-            system.Click += delegate {
-                bool keyboard = system.IsKeyboardFocused;
-                SetSystemView(!systemView);
-                if (keyboard && FocusManager.GetFocusedElement(this) == null) {
-                    var footer = chrome.Children.OfType<StackPanel>().LastOrDefault();
-                    if (footer != null && footer.Children.Count > 3) ((Button)footer.Children[3]).Focus();
-                }
-            };
+            system.Click += delegate { SetSystemView(!systemView); };
             tools.Children.Add(system);
             Grid.SetRow(tools, 2); chrome.Children.Add(tools);
         }
@@ -256,7 +250,13 @@ namespace AIUsages.Windows {
                 scroll.Content = providers;
             }
             scroll.ScrollToTop();
-            PaintShell();
+            // Keep the actual controls alive so pointer capture, keyboard focus
+            // and the in-flight release animation survive the route change.
+            refresh.Content = value ? "Sample" : refreshing ? "Reading..." : "Refresh";
+            refresh.IsEnabled = value || !refreshing;
+            system.Content = value ? "AI Usage" : "System";
+            AutomationProperties.SetName(system, value ? "Return to AI usage" : "Show system memory monitor");
+            UpdateModeButton(system, value);
             if (!test) PanelMotion.Switch(scroll, value);
             SyncSystemSampling();
         }
@@ -476,7 +476,7 @@ namespace AIUsages.Windows {
             if (!IsVisible) Show();
             WindowState = WindowState.Normal;
             Activate();
-            if (!test) PanelMotion.Open(chrome);
+            if (!test) PanelMotion.Open(sheet, chrome);
             if (DateTime.UtcNow - lastRead >= TimeSpan.FromMinutes(5)) {
                 var ignored = Reload();
             } else {
@@ -486,7 +486,7 @@ namespace AIUsages.Windows {
         public void CloseForExit() { exiting=true; Close(); }
         private void HideAnimated() {
             if (exiting || !IsVisible) return;
-            PanelMotion.Close(chrome, Hide);
+            PanelMotion.Close(sheet, Hide, chrome);
         }
         private void UpdateModeButton(Button button, bool selected) {
             button.Foreground = selected && contrast ? SystemColors.HighlightTextBrush : Ink;
@@ -500,10 +500,6 @@ namespace AIUsages.Windows {
             AutomationProperties.SetHelpText(modeLeft,!used ? "Selected" : "Show percentage left");
             AutomationProperties.SetHelpText(modeUsed,used ? "Selected" : "Show percentage used");
             PaintProviders();
-            if (!test) {
-                PanelMotion.Select(used ? modeUsed : modeLeft);
-                if (!systemView) PanelMotion.Switch(providers,used);
-            }
         }
         internal void VerifySmoke() {
             AppIcons.VerifySmoke();
@@ -525,6 +521,7 @@ namespace AIUsages.Windows {
                 name => name == "ollama" || name == "agy");
             if (!matches.SequenceEqual(new[] {"Antigravity","Cursor","Ollama"}))
                 throw new Exception("Local tool detection incorrectly inferred an unsupported app");
+            var navigation = system; var action = refresh;
             SetSystemView(true);
             var ram = SystemMemory.Read();
             if (ram == null || ram.Total == 0 || ram.Available > ram.Total || ram.Percent < 0 || ram.Percent > 100)
@@ -539,6 +536,7 @@ namespace AIUsages.Windows {
             if (!VisualText(memory).Contains("100 MB")) throw new Exception("Working-set presentation");
             SetSystemView(false);
             if (!ReferenceEquals(scroll.Content,providers)) throw new Exception("Return to AI usage tab");
+            if (navigation != system || action != refresh) throw new Exception("Route replaced live controls");
             if (TranslucencyAllowed() && ((SolidColorBrush)sheet.Background).Color.A >= 255)
                 throw new Exception("Floating backdrop must be translucent");
         }
