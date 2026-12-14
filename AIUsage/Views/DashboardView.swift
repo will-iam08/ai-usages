@@ -224,14 +224,9 @@ struct DashboardContentView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "gauge.with.dots.needle.50percent")
-                .font(.system(size: 16, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+        HStack {
             Text(AIUsageBrand.name)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Picker("Numbers", selection: $usageDisplayMode) {
@@ -242,13 +237,13 @@ struct DashboardContentView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.small)
+            .controlSize(.regular)
             .frame(width: 112)
             .nativeControlFeedback(usageDisplayMode)
             .accessibilityLabel("Usage numbers")
             .accessibilityHint("Choose whether percentages show usage left or used")
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 24)
         .frame(height: 32)
     }
 }
