@@ -15,8 +15,8 @@
 
 <p align="center">
   <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><img src="docs/images/download-button.png" width="259" alt="Download for Mac (Apple silicon, macOS 26 or later, ZIP)"></a>
-  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.7/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 7, ZIP)"></a><br>
-  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 7</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
+  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.8/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 8, ZIP)"></a><br>
+  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 8</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
 </p>
 
 <p align="center">
@@ -52,13 +52,13 @@ Intel Macs are not supported.
 
 ## Windows preview
 
-[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.7/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
+[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.8/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
 
 The floating Windows dashboard has a genuinely translucent background. It discovers supported tools on the PC and shows quota meters and reset times when available. The System page graphs physical RAM use without changing Windows settings or closing programs.
 
 <p align="center">
   <img src="docs/images/windows-preview.png" width="404" alt="Translucent Windows dashboard showing Codex, Claude Code and Antigravity quotas plus DeepSeek Harness tokens over a synthetic pattern."><br>
-  <sub>Windows 11 · Preview 6 · Synthetic demo data · <a href="docs/images/windows-preview-light.png">Light appearance</a> &nbsp; / &nbsp; <a href="docs/images/windows-system.png">System memory</a></sub>
+  <sub>Windows 11 · Preview 8 · Synthetic demo data · <a href="docs/images/windows-preview-light.png">Light appearance</a> &nbsp; / &nbsp; <a href="docs/images/windows-system.png">System memory</a></sub>
 </p>
 
 **Try it from the tray.** Close the dashboard, then click its icon by the clock to bring it back. Switch from **Left** to **Used**. In the example above, Codex changes from **65% left** to **35% used**. The reset time and the **12,840** saved Harness tokens stay the same.
@@ -71,7 +71,9 @@ The floating Windows dashboard has a genuinely translucent background. It discov
 
 **How I tested it.** Windows Preview 6 passed **73,728 synthetic cases**. I also checked the installed app: after closing or minimizing the window, the desktop shortcut brought back the same process. [See the results and rerun the tests](windows/TESTING.md).
 
-The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.7)
+[Glass design notes and references](windows/GLASS.md)
+
+The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.8)
 
 ## Fork notes
 

@@ -85,3 +85,17 @@ For Claude Code, wait for a normal session to report usage, then click **Refresh
 ## Preview 7 icon checks
 
 The default build now also decodes all 16 icon sizes (16–256 pixels) and checks that both dashboards load their embedded window and tray icons. The release was checked separately with native Windows icon extraction: all 16 sizes kept transparent corners and the three mint bars, and both window types and the notification-area icon loaded the same artwork. The full 73,728-case regression and both startup checks passed again.
+
+## Preview 8 glass and motion checks
+
+On the release build, all 73,728 numeric cases and both startup smoke tests passed again. In addition:
+
+- 2,472 independent synthetic assertions covered both themes, window sizes down to 370 × 360 at 150% Windows scaling, keyboard order and hit targets, stable buttons during System navigation, quota states, and window restore. These were not 2,472 user sessions.
+- A separate WPF pixel probe checked 96 combinations of panel size, theme, raster scale, glass level, and accessibility flags. The material was translucent in the 24 standard cases and opaque in the 72 cases with high contrast or transparency disabled. These flags were injected rather than changing Windows settings.
+- The WPF dispatcher probe checks interrupted closes, rapid direction changes, meter reversal, button feedback, and the reduced-motion path. It does not measure display frame rate.
+
+After a source build, run the focused dispatcher probe from the repository root:
+
+    powershell.exe -NoProfile -File .\windows\test-motion.ps1
+
+See [design references and limitations](GLASS.md) for the Apple and Windows comparisons.
