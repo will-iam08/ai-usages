@@ -55,13 +55,15 @@ namespace AIUsages.Windows {
         private readonly TextBlock current, availability, detail;
         private readonly StackPanel processes;
         private readonly Canvas canvas;
-        private readonly Brush ink, quiet, accent, line;
+        private Brush ink, quiet, accent, line;
+        private readonly Button taskButton;
         private readonly Queue<double> history=new Queue<double>();
         private DateTime lastProcesses;
         private bool loading;
 
         internal MemoryPanel(Brush ink, Brush quiet, Brush accent, Brush line, Button taskManager) {
             this.ink=ink; this.quiet=quiet; this.accent=accent; this.line=line;
+            taskButton=taskManager;
             current=Label("Waiting for a memory sample",22,ink,true);
             availability=Label("",12,quiet,false);
             detail=Label("",12,quiet,false); detail.TextWrapping=TextWrapping.Wrap;
@@ -71,7 +73,9 @@ namespace AIUsages.Windows {
             var overview=new StackPanel();
             overview.Children.Add(Label("Memory",16,ink,true));
             overview.Children.Add(current); overview.Children.Add(availability); overview.Children.Add(canvas);
-            overview.Children.Add(Label("Physical memory  •  samples every 2s while this page is open",11,quiet,false));
+            var legend=Label("Physical memory  \u2022  samples every 2s while this page is open",11,quiet,false);
+            legend.TextWrapping=TextWrapping.Wrap;
+            overview.Children.Add(legend);
             overview.Children.Add(detail); Children.Add(Card(overview));
             var rows=new StackPanel();
             rows.Children.Add(Label("Largest working sets",15,ink,true));
@@ -89,6 +93,24 @@ namespace AIUsages.Windows {
             };
             rows.Children.Add(taskManager);
             Children.Add(Card(rows));
+        }
+
+        // Recolor an open monitor without resetting the 45-sample graph or its timers.
+        internal void Recolor(Brush newInk, Brush newQuiet, Brush newAccent, Brush newLine, Button style) {
+            foreach (Border card in Children) {
+                var panel = (StackPanel)card.Child;
+                foreach (var text in panel.Children.OfType<TextBlock>())
+                    text.Foreground = text.FontWeight == FontWeights.SemiBold ? newInk : newQuiet;
+            }
+            foreach (DockPanel row in processes.Children.OfType<DockPanel>()) {
+                foreach (var text in row.Children.OfType<TextBlock>())
+                    text.Foreground = text.FontWeight == FontWeights.SemiBold ? newInk : newQuiet;
+            }
+            foreach (var text in processes.Children.OfType<TextBlock>()) text.Foreground = newQuiet;
+            ink=newInk; quiet=newQuiet; accent=newAccent; line=newLine;
+            taskButton.Template=style.Template; taskButton.Foreground=style.Foreground;
+            taskButton.Background=style.Background; taskButton.BorderBrush=style.BorderBrush;
+            Plot();
         }
 
         private static string PathToTaskManager() {

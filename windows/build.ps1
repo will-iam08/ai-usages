@@ -10,7 +10,12 @@ $wpfRefs = @("/r:$wpf\WindowsBase.dll","/r:$wpf\PresentationCore.dll","/r:$wpf\P
 Push-Location $PSScriptRoot
 try {
     & "$PSScriptRoot\PackIcon.ps1" "$out\AIUsages.ico"
-    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe /win32manifest:AIUsages.manifest "/win32icon:$out\AIUsages.ico" /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs
+    # Reuse the single-path monochrome marks from the Mac asset catalog.
+    $brands = foreach ($id in 'Codex','Claude','Antigravity') {
+        $svg = "..\AIUsage\Assets.xcassets\Provider$id.imageset\provider-$($id.ToLowerInvariant()).svg"
+        "/resource:$svg,brand.$id"
+    }
+    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe $brands /win32manifest:AIUsages.manifest "/win32icon:$out\AIUsages.ico" /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs PanelMaterial.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:exe "/out:$out\ClaudeQuotaBridge.exe" /r:System.Web.Extensions.dll Quota.cs ClaudeBridge.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }

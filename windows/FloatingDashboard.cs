@@ -78,7 +78,7 @@ namespace AIUsages.Windows {
         private readonly ScrollViewer scroll;
         private MemoryPanel memory;
         private bool systemView;
-        private readonly Border sheet;
+        private readonly PanelMaterial sheet;
         private readonly Grid chrome;
         private readonly StackPanel providers;
         private Button refresh, modeLeft, modeUsed, system;
@@ -110,7 +110,7 @@ namespace AIUsages.Windows {
             if (SystemParameters.WorkArea.Height < Height + 24)
                 Height = Math.Max(MinHeight, SystemParameters.WorkArea.Height - 24);
 
-            sheet = new Border { CornerRadius = new CornerRadius(24), BorderThickness = new Thickness(1) };
+            sheet = new PanelMaterial();
             chrome = new Grid();
             chrome.RowDefinitions.Add(new RowDefinition { Height = new GridLength(66) });
             chrome.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -151,15 +151,19 @@ namespace AIUsages.Windows {
                 if (IsVisible && !test) PanelMotion.Open(sheet, chrome);
             };
             Closed += delegate { timer.Stop(); systemTimer.Stop(); };
+            if (!test) Activated += delegate { RefreshMaterial(); };
             KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape && !test) HideAnimated(); };
         }
 
-        private Brush Ink { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#17201D" : "#F1F6F3"); } }
-        private Brush Quiet { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#303B37" : "#C8D6D0"); } }
-        private Brush Accent { get { return contrast ? SystemColors.HighlightBrush : Solid(light ? "#008369" : "#80E6BE"); } }
-        private Brush Pill { get { return contrast ? SystemColors.WindowBrush : Solid(light ? "#68FFFFFF" : "#363A4640"); } }
-        private Brush Edge { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#46001811" : "#71CBDDD5"); } }
+        private Brush Ink { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#101A2C" : "#F9FCFF"); } }
+        private Brush Quiet { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#29384D" : "#E9EFF9"); } }
+        private Brush Accent { get { return contrast ? SystemColors.HighlightBrush : Solid(light ? "#006D83" : "#34DEF6"); } }
+        private Brush Pill { get { return contrast ? SystemColors.WindowBrush : Solid(light ? "#66FFFFFF" : "#19E4F3FF"); } }
+        private Brush Edge { get { return contrast ? SystemColors.WindowTextBrush : Solid(light ? "#3909213A" : "#46DCEAFF"); } }
+        private Brush Selected { get { return contrast ? SystemColors.HighlightBrush : Solid(light ? "#0861D6" : "#0962D5"); } }
+        private Brush SelectedInk { get { return contrast ? SystemColors.HighlightTextBrush : Brushes.White; } }
         private static SolidColorBrush Solid(string hex) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
+
         private bool TranslucencyAllowed() {
             if (contrast) return false;
             try {
@@ -168,19 +172,32 @@ namespace AIUsages.Windows {
                     "EnableTransparency", 1)) != 0;
             } catch { return false; }
         }
+        private void RefreshMaterial() {
+            bool nextLight = Glass.Light, nextContrast = SystemParameters.HighContrast;
+            if (nextLight == light && nextContrast == contrast) {
+                if (sheet.IsGlass != TranslucencyAllowed())
+                    sheet.SetMaterial(light, contrast, !sheet.IsGlass, level);
+                return;
+            }
+            light = nextLight; contrast = nextContrast;
+            Foreground = Ink;
+            buttonTemplate = null;
+            providerView = null;
+            PaintShell(); PaintProviders();
+            if (memory != null) {
+                memory.Recolor(Ink,Quiet,Accent,Edge,ActionButton("Open Task Manager",145,false));
+                foreach (var card in memory.Children.OfType<Border>()) StyleInlay(card);
+            }
+        }
         private void PaintShell() {
-            int alpha = !TranslucencyAllowed() ? 255 :
-                level == GlassLevel.Clear ? 143 : level == GlassLevel.Frosted ? 228 : 186;
-            sheet.Background = contrast ? SystemColors.WindowBrush :
-                new SolidColorBrush(light ? Color.FromArgb((byte)alpha, 248, 251, 247) : Color.FromArgb((byte)alpha, 19, 26, 23));
-            sheet.BorderBrush = Edge;
+            sheet.SetMaterial(light, contrast, TranslucencyAllowed(), level);
             scroll.Resources[typeof(ScrollBar)] = SmallScrollBar();
             for (int i = chrome.Children.Count - 1; i >= 0; i--)
                 if (!(chrome.Children[i] is ScrollViewer)) chrome.Children.RemoveAt(i);
-            var header = new Grid { Margin = new Thickness(19, 8, 12, 0), Background = Brushes.Transparent };
+            var header = new Grid { Margin = new Thickness(24, 7, 19, 0), Background = Brushes.Transparent };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var title = Line("AI Usages", 24, Ink, true);
+            var title = Line("AI Usages", 20, Ink, true);
             title.VerticalAlignment = VerticalAlignment.Center;
             header.Children.Add(title);
             header.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
@@ -200,12 +217,25 @@ namespace AIUsages.Windows {
             var close = ActionButton("×", 30, false);
             AutomationProperties.SetName(close, "Hide AI Usages");
             close.Click += delegate { HideAnimated(); };
-            caption.Children.Add(left); caption.Children.Add(consumed);
+            var segments = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var mode in new[] { left, consumed }) {
+                mode.Margin = new Thickness(0);
+                mode.Height = 26;
+                mode.BorderThickness = new Thickness(0);
+                segments.Children.Add(mode);
+            }
+            UpdateModeButton(left, !used); UpdateModeButton(consumed, used);
+            caption.Children.Add(new Border { Child = segments, CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(2), Margin = new Thickness(0,0,10,0),
+                Background = contrast ? SystemColors.WindowBrush : Solid(light ? "#1B273B54" : "#273C5573"),
+                BorderBrush = Edge, BorderThickness = new Thickness(1) });
             caption.Children.Add(minimize); caption.Children.Add(close);
             Grid.SetColumn(caption, 1); header.Children.Add(caption);
-            chrome.Children.Add(header);
+            // Keep keyboard traversal in the same order as the visible rows.
+            chrome.Children.Insert(0, header);
 
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(17, 10, 0, 0) };
+            var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6,0,0,7),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             refresh = ActionButton(refreshing ? "Reading..." : "Refresh", 94, true);
             refresh.IsEnabled = !refreshing;
             refresh.Click += async delegate {
@@ -237,6 +267,9 @@ namespace AIUsages.Windows {
             AutomationProperties.SetName(system, systemView ? "Return to AI usage" : "Show system memory monitor");
             system.Click += delegate { SetSystemView(!systemView); };
             tools.Children.Add(system);
+            var rail = new Border { Margin = new Thickness(12,3,12,10), BorderThickness = new Thickness(1), IsHitTestVisible=false };
+            StyleInlay(rail);
+            Grid.SetRow(rail,2); chrome.Children.Add(rail);
             Grid.SetRow(tools, 2); chrome.Children.Add(tools);
         }
         internal void SetSystemView(bool value) {
@@ -244,6 +277,7 @@ namespace AIUsages.Windows {
             systemView = value;
             if (value) {
                 if (memory == null) memory = new MemoryPanel(Ink,Quiet,Accent,Edge,ActionButton("Open Task Manager", 145, false)) { Margin=new Thickness(17,2,17,5) };
+                foreach (var card in memory.Children.OfType<Border>()) StyleInlay(card);
                 scroll.Content = memory;
                 if (!test) memory.Sample();
             } else {
@@ -277,8 +311,10 @@ namespace AIUsages.Windows {
                   <Thumb>
                     <Thumb.Template>
                       <ControlTemplate TargetType=""{x:Type Thumb}"">
-                        <Border Margin=""1,0"" CornerRadius=""3""
-                          Background=""{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}"" />
+                        <Grid Background=""Transparent"">
+                          <Border Width=""5"" CornerRadius=""2.5""
+                            Background=""{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ScrollBar}}}"" />
+                        </Grid>
                       </ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
@@ -295,27 +331,45 @@ namespace AIUsages.Windows {
         }
         private Button ActionButton(string text, double width, bool selected) {
             var b = new Button { Content = text, Width = width, Height = 30, Margin = new Thickness(0, 0, 6, 0),
-                Foreground = selected && contrast ? SystemColors.HighlightTextBrush : Ink,
-                Background = selected ? (contrast ? SystemColors.HighlightBrush : Solid(light ? "#A4CBE6D9" : "#79628270")) : Pill,
+                Foreground = selected ? SelectedInk : Ink, Background = selected ? Selected : Pill,
                 BorderBrush = Edge, BorderThickness = new Thickness(1), FontSize = 13, FontWeight = FontWeights.SemiBold,
                 Cursor = Cursors.Hand };
             if (buttonTemplate == null) {
-                var border = new FrameworkElementFactory(typeof(Border));
+                var border = new FrameworkElementFactory(typeof(Border),"edge");
                 border.SetValue(Border.CornerRadiusProperty, new CornerRadius(15));
                 border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") {
                     RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
                 border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") {
                     RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
-                border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+                border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") {
+                    RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+                var face = new FrameworkElementFactory(typeof(Border),"tactile");
+                face.SetValue(Border.CornerRadiusProperty,new CornerRadius(14));
+                face.SetValue(Border.BorderThicknessProperty,new Thickness(1.5));
+                face.SetValue(Border.BorderBrushProperty,Brushes.Transparent);
                 var textPresenter = new FrameworkElementFactory(typeof(ContentPresenter));
                 textPresenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
                 textPresenter.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-                border.AppendChild(textPresenter);
+                face.AppendChild(textPresenter);
+                border.AppendChild(face);
                 var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
                 var disabled = new Trigger { Property = IsEnabledProperty, Value = false };
-                disabled.Setters.Add(new Setter(OpacityProperty, .64)); template.Triggers.Add(disabled);
+                disabled.Setters.Add(new Setter(Border.BackgroundProperty,Pill,"edge"));
+                disabled.Setters.Add(new Setter(System.Windows.Documents.TextElement.ForegroundProperty,
+                    contrast ? SystemColors.GrayTextBrush : Ink,"tactile"));
+                template.Triggers.Add(disabled);
                 var hovering = new Trigger { Property = IsMouseOverProperty, Value = true };
-                hovering.Setters.Add(new Setter(BorderBrushProperty, Accent)); template.Triggers.Add(hovering);
+                var pressed = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+                if (!contrast) {
+                    hovering.Setters.Add(new Setter(Border.BackgroundProperty,Solid("#12000000"),"tactile"));
+                    pressed.Setters.Add(new Setter(Border.BackgroundProperty,Solid("#24000000"),"tactile"));
+                } else {
+                    hovering.Setters.Add(new Setter(Border.BorderBrushProperty,Accent,"tactile"));
+                }
+                template.Triggers.Add(hovering); template.Triggers.Add(pressed);
+                var focus = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
+                focus.Setters.Add(new Setter(Border.BorderBrushProperty,Ink,"tactile"));
+                template.Triggers.Add(focus);
                 buttonTemplate = template;
             }
             b.Template = buttonTemplate;
@@ -328,17 +382,28 @@ namespace AIUsages.Windows {
                 FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal,
                 TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         }
+        private void StyleInlay(Border card) {
+            card.CornerRadius = new CornerRadius(25);
+            card.BorderBrush = contrast ? (Brush)SystemColors.WindowTextBrush :
+                new LinearGradientBrush(light ? Color.FromArgb(72,255,255,255) : Color.FromArgb(77,242,251,255),
+                    light ? Color.FromArgb(41,9,23,42) : Color.FromArgb(30,206,232,255), 84);
+            card.Background = contrast ? SystemColors.WindowBrush : Solid(light ? "#47FFFFFF" : "#15FFFFFF");
+        }
+
         private StackPanel Section(string name, string source) {
             var rows = new StackPanel();
-            var block = new Border { Child = rows, CornerRadius = new CornerRadius(14), Margin = new Thickness(0,0,0,7),
-                Padding = new Thickness(12,7,12,8), BorderThickness = new Thickness(1),
-                BorderBrush = contrast ? Edge : Solid(light ? "#34001811" : "#40CBDDD5"),
-                Background = contrast ? SystemColors.WindowBrush :
-                    Solid(light ? "#64FFFFFF" : "#62141917") };
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
-            var tag = Line(source, 11, Quiet, false);
+            var block = new Border { Child = rows, Margin = new Thickness(0,0,0,8),
+                Padding = new Thickness(15,10,15,11), BorderThickness = new Thickness(1) };
+            StyleInlay(block);
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+            var tag = new Border { Child = Line(source, 11, Ink, true),
+                Background = contrast || light ? Pill : Solid("#24212B39"), BorderBrush = Edge,
+                BorderThickness = new Thickness(.5), CornerRadius = new CornerRadius(11),
+                Padding = new Thickness(8,1,8,2), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(tag, Dock.Right); head.Children.Add(tag);
-            head.Children.Add(Line(name, 15, Ink, true));
+            var mark = ProviderMarks.Create(name, Ink);
+            if (mark != null) head.Children.Add(mark);
+            head.Children.Add(Line(name, 16, Ink, true));
             rows.Children.Add(head);
             providers.Children.Add(block);
             return rows;
@@ -352,33 +417,65 @@ namespace AIUsages.Windows {
                 return;
             }
             long now = Quota.Now();
-            foreach (var q in values) {
-                var row = new DockPanel { Margin = new Thickness(0, 2, 0, 1) };
-                var fresh = q.Reset <= 0 || q.Reset > now;
-                var percent = used ? q.Used : 100 - q.Used;
-                var display = fresh ? String.Format(CultureInfo.CurrentCulture, "{0:0.#}%", percent) : "—";
-                var value = Line(display, 14, Ink, true);
-                DockPanel.SetDock(value, Dock.Right);
-                row.Children.Add(value);
-                var hint = Line(fresh ? (q.Reset > 0 ? Dashboard.ResetIn(q.Reset - now) : "") : "Waiting for fresh reading", 11, Quiet, false);
-                hint.Margin = new Thickness(6, 0, 12, 0);
-                DockPanel.SetDock(hint, Dock.Right); row.Children.Add(hint);
-                row.Children.Add(Line(q.Name, 12, Ink, false));
-                AutomationProperties.SetName(row, q.Name + ", " + display + (fresh ? (used ? " used, " : " left, ") : ", ") + hint.Text);
-                if (q.Reset > now)
-                    row.ToolTip = DateTimeOffset.FromUnixTimeSeconds(q.Reset).LocalDateTime.ToString("f");
-                rows.Children.Add(row);
-                var track = new Grid { Height = 4, Margin = new Thickness(0, 0, 0, 3) };
-                track.Children.Add(new Border { Background = Edge, CornerRadius = new CornerRadius(2) });
-                if (fresh && percent > 0) {
-                    track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(percent, GridUnitType.Star) });
-                    track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100-percent, GridUnitType.Star) });
-                    Grid.SetColumnSpan(track.Children[0], 2);
-                    track.Children.Add(new Border { CornerRadius = new CornerRadius(2),
-                        Background = q.Used >= 80 && !contrast ? Solid(light ? "#9E321F" : "#FFAE90") : Accent });
+            for (int i = 0; i < values.Count; i += 2) {
+                var pair = new Grid();
+                if (i > 0) {
+                    rows.Children.Add(new Border { Height = 1, Margin = new Thickness(0,8,0,7), Background = Edge });
                 }
-                rows.Children.Add(track);
+                var first = MeterTile(values[i], now);
+                pair.Children.Add(first);
+                if (i + 1 < values.Count) {
+                    pair.ColumnDefinitions.Add(new ColumnDefinition());
+                    pair.ColumnDefinitions.Add(new ColumnDefinition());
+                    first.Margin = new Thickness(0,0,10,0);
+                    var divide = new Border { Width = 1, Background = Edge, HorizontalAlignment = HorizontalAlignment.Right };
+                    pair.Children.Add(divide);
+                    var second = MeterTile(values[i+1], now);
+                    second.Margin = new Thickness(10,0,0,0);
+                    Grid.SetColumn(second,1); pair.Children.Add(second);
+                }
+                rows.Children.Add(pair);
             }
+        }
+        private StackPanel MeterTile(Quota q, long now) {
+            bool fresh = q.Reset <= 0 || q.Reset > now;
+            double percent = used ? q.Used : 100 - q.Used;
+            string display = fresh ? String.Format(CultureInfo.CurrentCulture, "{0:0.#}%", percent) : "-";
+            string timing = fresh ? (q.Reset > 0 ? Dashboard.ResetIn(q.Reset - now) : "") : "Waiting for fresh reading";
+            var tile = new StackPanel();
+            AutomationProperties.SetName(tile, q.Name + ", " + display + (fresh ? (used ? " used, " : " left, ") : ", ") + timing);
+            if (q.Reset > now) tile.ToolTip = DateTimeOffset.FromUnixTimeSeconds(q.Reset).LocalDateTime.ToString("f");
+
+            var measure = new DockPanel();
+            if (fresh && q.Name.Length <= 10) {
+                var mode = Line(used ? "used" : "left", 11, Quiet, true);
+                mode.Margin = new Thickness(3,3,0,0);
+                DockPanel.SetDock(mode,Dock.Right); measure.Children.Add(mode);
+            }
+            var value = Line(display, 16, Ink, true);
+            DockPanel.SetDock(value,Dock.Right); measure.Children.Add(value);
+            var label = Line(q.Name, 12, Ink, true);
+            label.Margin = new Thickness(0,2,3,0);
+            label.TextWrapping = TextWrapping.Wrap;
+            measure.Children.Add(label);
+            tile.Children.Add(measure);
+
+            var track = new Grid { Height = 4, Margin = new Thickness(0,4,0,4) };
+            track.Children.Add(new Border { Background = contrast ? Edge : Solid(light ? "#200B2033" : "#2CDEEEFF"),
+                CornerRadius = new CornerRadius(2) });
+            if (fresh) {
+                var fill = new Border { CornerRadius = new CornerRadius(2),
+                    Background = q.Used >= 80 && !contrast ? Solid(light ? "#A84A06" : "#FFB254") : Accent };
+                PanelMotion.Meter(fill, q, percent, !test && !systemView);
+                track.Children.Add(fill);
+            }
+            tile.Children.Add(track);
+            if (timing.Length > 0) {
+                var hint = Line(timing, 11, Quiet, false);
+                hint.TextWrapping = TextWrapping.Wrap;
+                tile.Children.Add(hint);
+            }
+            return tile;
         }
         private string ProviderViewKey() {
             long now=Quota.Now();
@@ -489,8 +586,8 @@ namespace AIUsages.Windows {
             PanelMotion.Close(sheet, Hide, chrome);
         }
         private void UpdateModeButton(Button button, bool selected) {
-            button.Foreground = selected && contrast ? SystemColors.HighlightTextBrush : Ink;
-            button.Background = selected ? (contrast ? SystemColors.HighlightBrush : Solid(light ? "#A4CBE6D9" : "#79628270")) : Pill;
+            button.Foreground = selected ? SelectedInk : Ink;
+            button.Background = selected ? Selected : ((button == modeLeft || button == modeUsed) && !contrast ? Brushes.Transparent : Pill);
         }
         private void SetMode(bool showUsed) {
             if (used == showUsed) return;
@@ -503,6 +600,21 @@ namespace AIUsages.Windows {
         }
         internal void VerifySmoke() {
             AppIcons.VerifySmoke();
+            var proof = new PanelMaterial();
+            int lastAlpha = 0;
+            foreach (var setting in new[] { GlassLevel.Clear, GlassLevel.Balanced, GlassLevel.Frosted }) {
+                proof.SetMaterial(light, false, true, setting);
+                int alpha = ((SolidColorBrush)proof.Background).Color.A;
+                if (!proof.IsGlass || alpha <= lastAlpha || alpha == 255)
+                    throw new Exception("Glass levels must progressively strengthen the backdrop");
+                lastAlpha = alpha;
+                proof.SetMaterial(light, false, false, setting);
+                if (proof.IsGlass || ((SolidColorBrush)proof.Background).Color.A != 255)
+                    throw new Exception("Reduced transparency must be opaque");
+                proof.SetMaterial(light, true, true, setting);
+                if (proof.IsGlass || ((SolidColorBrush)proof.Background).Color.A != 255)
+                    throw new Exception("High contrast must be opaque");
+            }
             if (Icon == null) throw new Exception("Missing dashboard icon");
             codex.Add(new Quota {Name="Session",Used=35,Reset=Quota.Now()+400});
             agy.Add(new Quota {Name="Gemini 5h",Used=20,Reset=0});
