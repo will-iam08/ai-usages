@@ -4,42 +4,53 @@ import Testing
 @testable import AIUsage
 
 @MainActor
-@Suite("Glass style")
+@Suite("Liquid Glass level")
 struct GlassStyleTests {
     private func freshDefaults() -> UserDefaults {
-        let name = "glass-style-\(UUID().uuidString)"
+        let name = "glass-level-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults
     }
 
-    @Test func liquidGlassIsTheDefault() {
-        #expect(AppPreferences(defaults: freshDefaults()).glassStyle == .liquid)
+    @Test func freshInstallIsClear() {
+        #expect(AppPreferences(defaults: freshDefaults()).liquidGlassLevel == .clear)
     }
 
-    @Test func theChoiceSurvivesARelaunch() {
+    @Test func allThreePositionsRoundTrip() {
+        #expect(LiquidGlassLevel.allCases.map(\.title) == ["Clear", "Balanced", "Frosted"])
+        for level in LiquidGlassLevel.allCases {
+            #expect(LiquidGlassLevel(sliderPosition: level.sliderPosition) == level)
+        }
+        #expect(LiquidGlassLevel(sliderPosition: 1.1) == .balanced)
+        #expect(LiquidGlassLevel(sliderPosition: -1) == .clear)
+        #expect(LiquidGlassLevel(sliderPosition: 3) == .frosted)
+        #expect(LiquidGlassLevel(sliderPosition: .nan) == .clear)
+    }
+
+    @Test func allThreeChoicesSurviveRelaunch() {
         let defaults = freshDefaults()
-        AppPreferences(defaults: defaults).glassStyle = .solid
-        #expect(AppPreferences(defaults: defaults).glassStyle == .solid)
+        let preferences = AppPreferences(defaults: defaults)
+        for level in LiquidGlassLevel.allCases {
+            preferences.liquidGlassLevel = level
+            #expect(AppPreferences(defaults: defaults).liquidGlassLevel == level)
+        }
     }
 
-    @Test func aStoredValueThisVersionDoesNotKnowFallsBackToLiquid() {
+    @Test func oldSolidMovesToFrostedAndNewChoiceTakesPrecedence() {
         let defaults = freshDefaults()
-        defaults.set("frosted", forKey: "glassStyle.v1")
-        #expect(AppPreferences(defaults: defaults).glassStyle == .liquid)
+        defaults.set("solid", forKey: "glassStyle.v1")
+        let preferences = AppPreferences(defaults: defaults)
+        #expect(preferences.liquidGlassLevel == .frosted)
+        preferences.liquidGlassLevel = .balanced
+        #expect(AppPreferences(defaults: defaults).liquidGlassLevel == .balanced)
     }
 
-    @Test func solidAlwaysDrawsSolidCards() {
-        #expect(GlassStyleOption.solid.usesSolidCards(reduceTransparency: false))
-        #expect(GlassStyleOption.solid.usesSolidCards(reduceTransparency: true))
-    }
-
-    @Test func liquidDrawsGlassUnlessTransparencyIsReduced() {
-        #expect(!GlassStyleOption.liquid.usesSolidCards(reduceTransparency: false))
-        #expect(GlassStyleOption.liquid.usesSolidCards(reduceTransparency: true))
-    }
-
-    @Test func bothChoicesHaveATitleForTheSettingsPicker() {
-        #expect(GlassStyleOption.allCases.map(\.title) == ["Liquid Glass", "Solid"])
+    @Test func oldLiquidOrUnknownAppearanceStaysClear() {
+        let defaults = freshDefaults()
+        for value in ["liquid", "unknown"] {
+            defaults.set(value, forKey: "glassStyle.v1")
+            #expect(AppPreferences(defaults: defaults).liquidGlassLevel == .clear)
+        }
     }
 }

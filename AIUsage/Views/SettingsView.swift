@@ -11,17 +11,25 @@ struct SettingsView: View {
     @State private var rowFrames: [ProviderID: CGRect] = [:]
     @State private var draggingProvider: ProviderID?
 
+    @GlassAccessibility private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var solid: Bool {
+        reduceTransparency
+    }
+
     var body: some View {
         GlassEffectContainer(spacing: 10) {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                providersSection
                 generalSection
+                providersSection
                 footer
             }
         }
         .padding(20)
         .frame(width: MenuBarPanelRoute.settings.width, alignment: .top)
+        .panelBackground(solid: solid, level: preferences.liquidGlassLevel)
         .onAppear {
             store.setTrackedProviders(preferences.trackedProviderIDs)
             store.setRefreshInterval(preferences.refreshInterval)
@@ -37,7 +45,7 @@ struct SettingsView: View {
             Button(action: showDashboard) {
                 Label("Usage", systemImage: "chevron.left")
             }
-            .buttonStyle(.glass)
+            .glassButtonStyle(solid: solid)
             .controlSize(.small)
             .help("Back to usage")
             .accessibilityHint("Shows the usage dashboard")
@@ -66,7 +74,10 @@ struct SettingsView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .glassEffect(.regular, in: .rect(cornerRadius: 14))
+            .glassGroup(
+                RoundedRectangle(cornerRadius: 14, style: .continuous),
+                solid: solid
+            )
         }
     }
 
@@ -149,7 +160,7 @@ struct SettingsView: View {
                     },
                     dragEnded: { draggingProvider = nil },
                     move: { offset in
-                        withAnimation(.snappy(duration: 0.2)) {
+                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
                             preferences.moveProvider(
                                 descriptor.id,
                                 by: offset,
@@ -184,7 +195,7 @@ struct SettingsView: View {
             order: order,
             frames: rowFrames
         ) else { return }
-        withAnimation(.snappy(duration: 0.2)) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
             preferences.moveProvider(provider, to: target)
         }
     }
@@ -234,19 +245,42 @@ struct SettingsView: View {
                     }
                 }
 
-                GridRow {
-                    Text("Style")
+                GridRow(alignment: .top) {
+                    Text("Liquid Glass")
                         .foregroundStyle(.secondary)
 
-                    Picker("Style", selection: $preferences.glassStyle) {
-                        ForEach(GlassStyleOption.allCases) { option in
-                            Text(option.title)
-                                .tag(option)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 12) {
+                            Slider(
+                                value: Binding(
+                                    get: { preferences.liquidGlassLevel.sliderPosition },
+                                    set: { preferences.liquidGlassLevel = LiquidGlassLevel(sliderPosition: $0) }
+                                ),
+                                in: 0...2,
+                                step: 1
+                            ) { Text("Liquid Glass opacity") }
+                                .labelsHidden()
+                                .accessibilityValue(preferences.liquidGlassLevel.title)
+                                .help("Adjust how much of the window behind the panel shows through.")
+                                .disabled(reduceTransparency)
+                                .frame(width: 160)
+                            Text(preferences.liquidGlassLevel.title)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 60, alignment: .leading)
+                                .contentTransition(reduceMotion ? .identity : .opacity)
+                                .animation(
+                                    reduceMotion ? nil : .easeOut(duration: 0.16),
+                                    value: preferences.liquidGlassLevel
+                                )
+                                .accessibilityHidden(true)
+                        }
+                        if reduceTransparency {
+                            Text("Reduce Transparency is on in System Settings.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 200, alignment: .leading)
                 }
 
                 GridRow(alignment: .top) {
@@ -294,7 +328,12 @@ struct SettingsView: View {
                     }
                 }
             }
-            .padding(.leading, 12)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassGroup(
+                RoundedRectangle(cornerRadius: 14, style: .continuous),
+                solid: solid
+            )
         }
     }
 
@@ -341,7 +380,7 @@ struct SettingsView: View {
 
             Spacer()
 
-            Button("Quit AI Usage") {
+            Button("Quit \(AIUsageBrand.name)") {
                 NSApplication.shared.terminate(nil)
             }
         }

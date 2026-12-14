@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct LaunchOptionsTests {
     @Test func noArgumentsChangeNothing() {
-        let options = LaunchOptions(arguments: ["/Applications/AI Usage.app/Contents/MacOS/AIUsage"])
+        let options = LaunchOptions(arguments: ["/Applications/AI Usages.app/Contents/MacOS/AIUsage"])
         #expect(options == LaunchOptions())
         #expect(!options.showPanel)
         #expect(options.appearance == nil)
@@ -20,6 +20,15 @@ import Testing
         #expect(!light.showPanel)
         #expect(light.appearance == .light)
         #expect(light.appearance?.name == .aqua)
+    }
+
+    @Test func showSettingsOpensSettingsInsteadOfTheDashboard() {
+        let options = LaunchOptions(arguments: ["AIUsage", "--show-settings", "--appearance", "dark"])
+        #expect(options.showSettings)
+        #expect(!options.showPanel)
+        #expect(options.appearance == .dark)
+        #expect(!LaunchOptions(arguments: ["AIUsage", "--show-panel"]).showSettings)
+        #expect(!LaunchOptions(arguments: ["--show-settings"]).showSettings)
     }
 
     @Test func unknownOrIncompleteArgumentsAreIgnored() {

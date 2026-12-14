@@ -95,6 +95,16 @@ enum SourceTree {
     /// The app talks to each provider's usage endpoint and to nobody else.
     /// A host that is not listed is deleted refresh code, or earns a reason
     /// here.
+    @Test func everyGlassSurfaceGoesThroughTheStyleAwareModifiers() {
+        // The Style switch can only turn glass off where GlassCard.swift draws
+        // it. A glass effect or glass button written anywhere else would stay
+        // glass in Solid.
+        let elsewhere = SourceTree.appSources()
+            .filter { $0.lastPathComponent != "GlassCard.swift" }
+
+        #expect(SourceTree.matches(#"\.glassEffect\(|buttonStyle\(\.glass"#, in: elsewhere) == [])
+    }
+
     @Test func onlyUsageHosts() {
         let allowed: Set<String> = [
             "api.anthropic.com",                    // Claude Code usage

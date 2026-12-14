@@ -156,7 +156,7 @@ struct UsageShareDocument: Encodable, Equatable, Sendable {
         try container.encode(Self.schemaVersion, forKey: .schema)
         try container.encode(generatedAt, forKey: .generatedAt)
         var app = container.nestedContainer(keyedBy: AppKeys.self, forKey: .app)
-        try app.encode("AI Usage", forKey: .name)
+        try app.encode(AIUsageBrand.name, forKey: .name)
         try app.encode(content.appVersion, forKey: .version)
         try container.encode(
             content.refreshIntervalSeconds,

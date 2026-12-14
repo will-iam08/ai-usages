@@ -72,9 +72,9 @@ final class AppPreferences {
         }
     }
 
-    var glassStyle: GlassStyleOption {
+    var liquidGlassLevel: LiquidGlassLevel {
         didSet {
-            defaults.set(glassStyle.rawValue, forKey: Key.glassStyle)
+            defaults.set(liquidGlassLevel.rawValue, forKey: Key.liquidGlassLevel)
         }
     }
 
@@ -225,11 +225,11 @@ final class AppPreferences {
             forKey: Key.refreshInterval,
             in: defaults
         ) ?? .fiveMinutes
-        glassStyle = Self.value(
-            GlassStyleOption.self,
-            forKey: Key.glassStyle,
+        liquidGlassLevel = Self.value(
+            LiquidGlassLevel.self,
+            forKey: Key.liquidGlassLevel,
             in: defaults
-        ) ?? .liquid
+        ) ?? (defaults.string(forKey: Key.legacyGlassStyle) == "solid" ? .frosted : .defaultSelection)
         isUsageSharingEnabled = defaults.bool(forKey: Key.usageSharing)
 
         if hasLegacyInstallation &&
@@ -582,7 +582,8 @@ final class AppPreferences {
         static let menuBarWindow = "menuBarWindow"
         static let usageDisplayMode = "usageDisplayMode"
         static let refreshInterval = "refreshInterval"
-        static let glassStyle = "glassStyle.v1"
+        static let liquidGlassLevel = "liquidGlassLevel.v1"
+        static let legacyGlassStyle = "glassStyle.v1"
         static let usageSharing = "usageSharing.v1"
     }
 }

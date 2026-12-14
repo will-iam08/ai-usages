@@ -1,15 +1,15 @@
 #!/bin/bash
-# Builds "AI Usage.app" from this package and installs it in ~/Applications.
+# Builds "AI Usages.app" from this package and installs it in ~/Applications.
 # Needs only the Command Line Tools: no Xcode, no Apple ID. The app is signed
 # ad hoc, so it runs on the Mac that built it.
 #
-# It never quits a running copy: quit AI Usage first, then run this.
+# It never quits a running copy: quit AI Usages first, then run this.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-NAME="AI Usage"
+NAME="AI Usages"
 EXECUTABLE="AIUsage"
 BUILD="$ROOT/build"
 APP="$BUILD/$NAME.app"
@@ -45,9 +45,9 @@ cat > "$PLIST" <<'PLIST'
     <key>CFBundleIdentifier</key>
     <string>local.aiusage.glass</string>
     <key>CFBundleName</key>
-    <string>AI Usage</string>
+    <string>AI Usages</string>
     <key>CFBundleDisplayName</key>
-    <string>AI Usage</string>
+    <string>AI Usages</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -125,7 +125,7 @@ if pgrep -x "$EXECUTABLE" >/dev/null; then
     fail "$NAME is running. Quit it, then run this again."
 fi
 mkdir -p "$DEST_DIR"
-[ "$DEST" = "$HOME/Applications/AI Usage.app" ] || fail "unexpected install path"
+[ "$DEST" = "$HOME/Applications/AI Usages.app" ] || fail "unexpected install path"
 rm -rf "$DEST"
 ditto "$APP" "$DEST"
 echo "OK: $DEST"

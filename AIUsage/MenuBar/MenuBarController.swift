@@ -9,24 +9,6 @@ protocol ApplicationActivating: AnyObject {
 
 extension NSApplication: ApplicationActivating {}
 
-struct PanelToggleGate {
-    private(set) var suppressesNextToggle = false
-
-    mutating func panelDidClose() {
-        suppressesNextToggle = true
-    }
-
-    mutating func consumeSuppression() -> Bool {
-        guard suppressesNextToggle else { return false }
-        suppressesNextToggle = false
-        return true
-    }
-
-    mutating func clearSuppression() {
-        suppressesNextToggle = false
-    }
-}
-
 @MainActor
 enum MenuBarStatusImageRenderer {
     private static let iconSize: CGFloat = 15
@@ -400,13 +382,100 @@ enum MenuBarPanelRoute: Equatable {
     }
 }
 
-@MainActor
-final class MenuBarController: NSObject, NSPopoverDelegate {
-    // Room for the popover's arrow and a gap above the bottom of the screen.
-    private static let panelScreenMargin: CGFloat = 40
-    // Keeps the header, a provider and the footer on a very short screen.
-    private static let panelMinimumHeight: CGFloat = 280
+// Separate geometry from AppKit so it can be exercised on a single display.
+enum MenuBarPanelPlacement {
+    static let screenInset: CGFloat = 8
+    static let anchorGap: CGFloat = 5
 
+    static func top(in visibleFrame: CGRect, anchor: CGRect?) -> CGFloat {
+        min(visibleFrame.maxY - screenInset, (anchor?.minY ?? visibleFrame.maxY) - anchorGap)
+    }
+
+    static func availableHeight(in visibleFrame: CGRect, anchor: CGRect?) -> CGFloat {
+        max(1, top(in: visibleFrame, anchor: anchor) - visibleFrame.minY - screenInset)
+    }
+
+    static func frame(size: CGSize, visibleFrame: CGRect, anchor: CGRect?) -> CGRect {
+        let width = min(max(1, size.width), max(1, visibleFrame.width - 2 * screenInset))
+        let height = min(max(1, size.height), availableHeight(in: visibleFrame, anchor: anchor))
+        let minimumX = visibleFrame.minX + screenInset
+        let maximumX = max(minimumX, visibleFrame.maxX - screenInset - width)
+        let proposedX = anchor.map { $0.midX - width / 2 } ?? maximumX
+        return CGRect(
+            x: min(max(proposedX, minimumX), maximumX),
+            y: top(in: visibleFrame, anchor: anchor) - height,
+            width: width,
+            height: height
+        )
+    }
+
+    static func usableAnchor(
+        _ anchor: CGRect?, in screenFrame: CGRect, notch: ClosedRange<CGFloat>?
+    ) -> CGRect? {
+        guard let anchor, !anchor.isEmpty, screenFrame.contains(CGPoint(x: anchor.midX, y: anchor.midY)),
+              notch?.contains(anchor.midX) != true else { return nil }
+        return anchor
+    }
+}
+
+@MainActor
+final class UsageGlassPanel: NSPanel {
+    var onDismiss: (() -> Void)?
+
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        level = .statusBar
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        isExcludedFromWindowsMenu = true
+        hidesOnDeactivate = false
+        setAccessibilityLabel(AIUsageBrand.name)
+    }
+
+    func present(animate: Bool, isOpening: Bool = false) {
+        let usesMotion = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // A small one-shot fade: no resize animation or running effects while closed.
+        alphaValue = usesMotion ? (isOpening ? 0.86 : 0.94) : 1
+        makeKeyAndOrderFront(nil)
+        if usesMotion {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().alphaValue = 1
+            }
+        }
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func cancelOperation(_ sender: Any?) { onDismiss?() }
+
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == "\\u{1b}" {
+            cancelOperation(nil)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+}
+
+@MainActor
+private final class PanelHostingController: NSHostingController<AnyView> {
+    var onSizeChange: (() -> Void)?
+
+    override var preferredContentSize: NSSize {
+        didSet {
+            if oldValue != preferredContentSize { onSizeChange?() }
+        }
+    }
+}
+
+@MainActor
+final class MenuBarController: NSObject, NSWindowDelegate {
     private let store: UsageStore
     private let preferences: AppPreferences
     private let launchAtLogin: LaunchAtLoginController
@@ -415,10 +484,13 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let application: any ApplicationActivating
 
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private var panel: UsageGlassPanel?
+    private var panelHost: PanelHostingController?
     private var panelRoute: MenuBarPanelRoute = .dashboard
     private var isStarted = false
-    private var toggleGate = PanelToggleGate()
+    private var outsideClickMonitor: Any?
+    private var lostFocusObserver: NSObjectProtocol?
+    private var isLayingOut = false
 
     init(
         store: UsageStore,
@@ -462,8 +534,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         guard isStarted else { return }
         isStarted = false
         store.stop()
-        popover?.performClose(nil)
-        releasePanel()
+        dismissPanel()
 
         if let statusItem {
             statusBar.removeStatusItem(statusItem)
@@ -473,10 +544,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     @objc
     private func togglePanel(_ sender: Any?) {
-        guard !toggleGate.consumeSuppression() else { return }
-
-        if popover?.isShown == true {
-            popover?.performClose(sender)
+        if panel?.isVisible == true {
+            dismissPanel()
         } else {
             showPanel(route: .dashboard)
         }
@@ -493,117 +562,133 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     private func showPanel(route: MenuBarPanelRoute) {
-        guard let button = statusItem?.button else { return }
-
-        if let popover, popover.isShown {
-            guard panelRoute != route else { return }
-            installContent(for: route, in: popover)
+        guard isStarted, placement != nil else { return }
+        if let panel, panel.isVisible {
+            let changesPage = panelRoute != route
+            if changesPage { installContent(for: route, in: panel) }
+            panel.present(animate: changesPage)
             return
         }
 
-        let popover = NSPopover()
-        popover.behavior = .transient
-        popover.animates = true
-        popover.delegate = self
-        // Nil unless --appearance was passed. A status-item popover does not
-        // inherit the app's appearance on its own.
-        popover.appearance = NSApp.appearance
-        self.popover = popover
+        let panel = UsageGlassPanel()
+        // Nil keeps system appearance. Explicit overrides are only for preview.
+        panel.appearance = NSApp.appearance
+        panel.delegate = self
+        panel.onDismiss = { [weak self] in self?.dismissPanel() }
+        self.panel = panel
 
-        // Status-item clicks do not activate an LSUIElement app automatically.
-        // Activate first so Liquid Glass resolves its active appearance.
         application.activate()
-        installContent(for: route, in: popover)
-        popover.show(
-            relativeTo: button.bounds,
-            of: button,
-            preferredEdge: .minY
-        )
-        popover.contentViewController?.view.window?.makeKey()
+        installContent(for: route, in: panel)
+        panel.present(animate: true, isOpening: true)
+        // The menu bar item may be hidden by the notch; reopen still comes here.
+        installDismissalObservers()
     }
 
-    private func installContent(
-        for route: MenuBarPanelRoute,
-        in popover: NSPopover
-    ) {
+    private func installContent(for route: MenuBarPanelRoute, in panel: UsageGlassPanel) {
         let rootView: AnyView
         switch route {
         case .dashboard:
-            rootView = AnyView(
-                DashboardRootView(
-                    store: store,
-                    launchAtLogin: launchAtLogin,
-                    preferences: preferences,
-                    maxHeight: panelMaxHeight,
-                    openSettings: { [weak self] in
-                        self?.showSettings()
-                    }
-                )
-            )
+            rootView = AnyView(DashboardRootView(
+                store: store, launchAtLogin: launchAtLogin, preferences: preferences,
+                maxHeight: panelMaxHeight, openSettings: { [weak self] in self?.showSettings() }
+            ))
         case .settings:
-            rootView = AnyView(
-                SettingsRootView(
-                    store: store,
-                    preferences: preferences,
-                    launchAtLogin: launchAtLogin,
-                    sharing: sharing,
-                    showDashboard: { [weak self] in
-                        self?.showDashboard()
-                    }
-                )
-            )
+            rootView = AnyView(SettingsRootView(
+                store: store, preferences: preferences, launchAtLogin: launchAtLogin,
+                sharing: sharing, showDashboard: { [weak self] in self?.showDashboard() }
+            ))
         }
 
-        let hostingController = NSHostingController(rootView: rootView)
-        hostingController.sizingOptions = [.preferredContentSize]
-
-        let measuredSize = hostingController.sizeThatFits(
-            in: NSSize(
-                width: route.width,
-                height: .greatestFiniteMagnitude
-            )
-        )
-        let contentSize = NSSize(
-            width: route.width,
-            height: ceil(measuredSize.height)
-        )
-        hostingController.preferredContentSize = contentSize
-        popover.contentViewController = hostingController
-        popover.contentSize = contentSize
         panelRoute = route
+        let host = PanelHostingController(rootView: rootView)
+        host.sizingOptions = [.preferredContentSize]
+        panelHost?.onSizeChange = nil
+        panelHost = host
+        panel.contentViewController = host
+        updatePanelFrame()
+        host.onSizeChange = { [weak self, weak host] in
+            // AppKit may report during layout. Resize only on the next turn
+            // and do not let a notification from an old page resize the panel.
+            DispatchQueue.main.async { [weak self, weak host] in
+                guard let self, let host, self.panelHost === host else { return }
+                self.updatePanelFrame()
+            }
+        }
+    }
+
+    private var placement: (screen: NSScreen, anchor: CGRect?)? {
+        let button = statusItem?.button
+        let statusWindow = button?.window
+        guard let screen = statusWindow?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return nil }
+        let candidate = statusWindow.flatMap { window in
+            button.map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
+        }
+        var notch: ClosedRange<CGFloat>?
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
+           left.maxX < right.minX {
+            notch = left.maxX...right.minX
+        }
+        return (screen, MenuBarPanelPlacement.usableAnchor(candidate, in: screen.frame, notch: notch))
     }
 
     private var panelMaxHeight: CGFloat? {
-        let buttonWindow = statusItem?.button?.window
-        guard let screen = buttonWindow?.screen ?? NSScreen.main else { return nil }
-        // The panel hangs below the menu bar item. A menu bar that hides
-        // itself doesn't take its height out of the visible frame.
-        let top = min(
-            buttonWindow?.frame.minY ?? .greatestFiniteMagnitude,
-            screen.visibleFrame.maxY
-        )
-        return max(
-            Self.panelMinimumHeight,
-            top - screen.visibleFrame.minY - Self.panelScreenMargin
-        )
+        guard let (screen, anchor) = placement else { return nil }
+        return MenuBarPanelPlacement.availableHeight(in: screen.visibleFrame, anchor: anchor)
     }
 
-    func popoverDidClose(_ notification: Notification) {
-        guard let closedPopover = notification.object as? NSPopover,
-              closedPopover === popover else {
-            return
+    private func updatePanelFrame() {
+        guard !isLayingOut, let panel, let host = panelHost, let (screen, anchor) = placement else { return }
+        isLayingOut = true
+        defer { isLayingOut = false }
+        let proposed = NSSize(width: panelRoute.width,
+                              height: MenuBarPanelPlacement.availableHeight(in: screen.visibleFrame, anchor: anchor))
+        let measured = host.sizeThatFits(in: proposed)
+        let frame = MenuBarPanelPlacement.frame(
+            size: CGSize(width: proposed.width, height: ceil(measured.height)),
+            visibleFrame: screen.visibleFrame, anchor: anchor
+        )
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+
+    private func installDismissalObservers() {
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel,
+                      !panel.frame.contains(NSEvent.mouseLocation) else { return }
+                self.dismissPanel()
+            }
         }
-        toggleGate.panelDidClose()
+        lostFocusObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dismissPanel() }
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let source = notification.object as? UsageGlassPanel, source === panel else { return }
         releasePanel()
-        DispatchQueue.main.async { [weak self] in
-            self?.toggleGate.clearSuppression()
-        }
+    }
+
+    private func dismissPanel() {
+        let closing = panel
+        releasePanel()
+        closing?.close()
     }
 
     private func releasePanel() {
-        popover?.delegate = nil
-        popover?.contentViewController = nil
-        popover = nil
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        if let lostFocusObserver { NotificationCenter.default.removeObserver(lostFocusObserver) }
+        outsideClickMonitor = nil
+        lostFocusObserver = nil
+        panelHost?.onSizeChange = nil
+        panel?.delegate = nil
+        panel?.onDismiss = nil
+        panel?.contentViewController = nil
+        panelHost = nil
+        panel = nil
         panelRoute = .dashboard
     }
 
@@ -685,7 +770,7 @@ private struct DashboardRootView: View {
             store: store,
             launchAtLogin: launchAtLogin,
             usageDisplayMode: $preferences.usageDisplayMode,
-            glassStyle: $preferences.glassStyle,
+            liquidGlassLevel: preferences.liquidGlassLevel,
             refreshInterval: $preferences.refreshInterval,
             openSettings: openSettings,
             providerOrder: preferences.providerOrder,

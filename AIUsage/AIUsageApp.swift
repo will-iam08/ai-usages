@@ -1,6 +1,10 @@
 import AppKit
 import SwiftUI
 
+enum AIUsageBrand {
+    static let name = "AI Usages"
+}
+
 @main
 struct AIUsageApp: App {
     @NSApplicationDelegateAdaptor(AIUsageAppDelegate.self)
@@ -9,6 +13,12 @@ struct AIUsageApp: App {
     var body: some Scene {
         Settings {
             EmptyView()
+        }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.openSettings(nil) }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }
@@ -56,12 +66,16 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
         services.sharing.start()
         installMainMenu()
 
-        if options.showPanel {
-            // The status item needs a moment to be laid out before a popover
-            // can hang from it.
+        if options.showPanel || options.showSettings {
+            // The status item needs a moment to be laid out before the panel
+            // can anchor to it.
             Task {
                 try? await Task.sleep(for: .milliseconds(600))
-                menuBarController.showDashboard()
+                if options.showSettings {
+                    menuBarController.showSettings()
+                } else {
+                    menuBarController.showDashboard()
+                }
             }
         }
 
@@ -84,14 +98,14 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc
-    private func openSettings(_ sender: Any?) {
+    fileprivate func openSettings(_ sender: Any?) {
         menuBarController?.showSettings()
     }
 
     private func installMainMenu() {
         let mainMenu = NSMenu()
         let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu(title: "AI Usage")
+        let appMenu = NSMenu(title: AIUsageBrand.name)
 
         let settingsItem = NSMenuItem(
             title: "Settings…",
@@ -102,7 +116,7 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(settingsItem)
         appMenu.addItem(.separator())
         let quitItem = NSMenuItem(
-            title: "Quit AI Usage",
+            title: "Quit \(AIUsageBrand.name)",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )

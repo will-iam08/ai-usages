@@ -11,6 +11,7 @@ struct AntigravityLocalClient: Sendable {
     static let summaryPath =
         "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"
     static let csrfEnvironmentName = "ANTIGRAVITY_CSRF_TOKEN"
+    static let serverCSRFEnvironmentName = "ANTIGRAVITY_SERVER_CSRF_TOKEN"
     private static let maximumEndpoints = 8
     private static let appMarkers: Set<String> = ["antigravity", "antigravity-ide"]
     private static let metadata = Data(
@@ -68,7 +69,7 @@ struct AntigravityLocalClient: Sendable {
         for process in processes where Self.isLanguageServer(process) {
             guard let commandLine = inspector.commandLine(of: process.pid),
                   Self.belongsToAntigravity(process, commandLine: commandLine),
-                  let csrfToken = commandLine.value(forFlag: "--csrf_token")
+                  let csrfToken = Self.serverCSRFToken(in: commandLine)
             else {
                 continue
             }
@@ -93,6 +94,14 @@ struct AntigravityLocalClient: Sendable {
             }
         }
         return endpoints
+    }
+
+    /// The IDE's language server takes its token as a `--csrf_token` flag in
+    /// older versions. Newer ones keep it in their environment instead.
+    private static func serverCSRFToken(in commandLine: ProcessCommandLine) -> String? {
+        commandLine.value(forFlag: "--csrf_token")
+            ?? commandLine.environmentValue(serverCSRFEnvironmentName)
+            ?? commandLine.environmentValue(csrfEnvironmentName)
     }
 
     /// `agy` does not take its CSRF token on the command line. It hands the

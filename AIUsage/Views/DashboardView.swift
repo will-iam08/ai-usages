@@ -5,11 +5,46 @@ struct DashboardView: View {
     @Bindable var store: UsageStore
     @Bindable var launchAtLogin: LaunchAtLoginController
     @Binding var usageDisplayMode: UsageDisplayMode
-    @Binding var glassStyle: GlassStyleOption
+    var liquidGlassLevel: LiquidGlassLevel
     @Binding var refreshInterval: RefreshIntervalOption
     var openSettings: @MainActor () -> Void = {}
     var providerOrder: [ProviderID] = ProviderID.allCases
     var maxHeight: CGFloat?
+
+    var body: some View {
+        DashboardPanel(
+            store: store,
+            usageDisplayMode: $usageDisplayMode,
+            liquidGlassLevel: liquidGlassLevel,
+            openSettings: openSettings,
+            providerOrder: providerOrder,
+            maxHeight: maxHeight
+        )
+        .onAppear {
+            store.setRefreshInterval(refreshInterval)
+            store.start()
+            launchAtLogin.synchronize()
+        }
+        .onChange(of: refreshInterval) { _, interval in
+            store.setRefreshInterval(interval)
+        }
+    }
+}
+
+/// What the dashboard draws, with nothing that starts work when it appears.
+struct DashboardPanel: View {
+    @Bindable var store: UsageStore
+    @Binding var usageDisplayMode: UsageDisplayMode
+    var liquidGlassLevel: LiquidGlassLevel
+    var openSettings: @MainActor () -> Void = {}
+    var providerOrder: [ProviderID] = ProviderID.allCases
+    var maxHeight: CGFloat?
+
+    @GlassAccessibility private var reduceTransparency
+
+    private var solid: Bool {
+        reduceTransparency
+    }
 
     var body: some View {
         // The provider cards share a container inside the scroll content, so
@@ -17,7 +52,6 @@ struct DashboardView: View {
         DashboardContentView(
             store: store,
             usageDisplayMode: $usageDisplayMode,
-            glassStyle: $glassStyle,
             providerOrder: providerOrder
         )
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -30,14 +64,7 @@ struct DashboardView: View {
         // the space the screen leaves for the panel.
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear {
-            store.setRefreshInterval(refreshInterval)
-            store.start()
-            launchAtLogin.synchronize()
-        }
-        .onChange(of: refreshInterval) { _, interval in
-            store.setRefreshInterval(interval)
-        }
+        .panelBackground(solid: solid, level: liquidGlassLevel)
     }
 
     private var footer: some View {
@@ -82,16 +109,16 @@ struct DashboardView: View {
                 .accessibilityHint("Shows settings in the menu bar panel")
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular, in: .capsule)
+            .glassSurface(
+                Capsule(),
+                solid: solid,
+                solidFill: UsagePalette.solidControl,
+                solidEdge: false
+            )
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
-        .padding(.horizontal, 10)
-        .padding(.top, 4)
-        .padding(.bottom, 7)
+        .padding(.horizontal, 16)
+        .padding(.top, 5)
+        .padding(.bottom, 11)
     }
 
     private var freshnessSymbol: String {
@@ -141,7 +168,6 @@ struct RefreshButtonLabel: View {
 struct DashboardContentView: View {
     @Bindable var store: UsageStore
     @Binding var usageDisplayMode: UsageDisplayMode
-    @Binding var glassStyle: GlassStyleOption
     var providerOrder: [ProviderID] = ProviderID.allCases
 
     var body: some View {
@@ -149,7 +175,7 @@ struct DashboardContentView: View {
             header
             providerRows
         }
-        .padding([.horizontal, .top], 10)
+        .padding(.top, 10)
         .padding(.bottom, 6)
     }
 
@@ -157,11 +183,11 @@ struct DashboardContentView: View {
     private var providerRows: some View {
         if visibleProviders.count > 2 {
             ScrollView {
-                providerRowsContent
+                providerRowsContent.padding(.horizontal, 10)
             }
             .scrollIndicators(.hidden)
         } else {
-            providerRowsContent
+            providerRowsContent.padding(.horizontal, 10)
         }
     }
 
@@ -174,8 +200,7 @@ struct DashboardContentView: View {
                     if let state = store.states[provider] {
                         ProviderSectionView(
                             state: state,
-                            displayMode: usageDisplayMode,
-                            glassStyle: glassStyle
+                            displayMode: usageDisplayMode
                         )
                     }
                 }
@@ -188,9 +213,15 @@ struct DashboardContentView: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("AI Usage")
-                .font(.headline.weight(.semibold))
+        HStack(spacing: 9) {
+            Image(systemName: "gauge.with.dots.needle.50percent")
+                .font(.system(size: 16, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(AIUsageBrand.name)
+                .font(.system(size: 16, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Picker("Numbers", selection: $usageDisplayMode) {
                 ForEach(UsageDisplayMode.allCases) { mode in
@@ -206,6 +237,6 @@ struct DashboardContentView: View {
             .accessibilityHint("Choose whether percentages show usage left or used")
         }
         .padding(.horizontal, 4)
-        .frame(height: 28)
+        .frame(height: 32)
     }
 }

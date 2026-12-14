@@ -44,11 +44,28 @@ import Testing
         #expect(distance(healthy, try centre(of: card(.unknown))) < 0.001)
     }
 
-    @Test func glassTintsFollowTheHealth() {
-        #expect(UsagePalette.glassTint(for: .healthy) == nil)
-        #expect(UsagePalette.glassTint(for: .unknown) == nil)
-        #expect(UsagePalette.glassTint(for: .low) == UsagePalette.warning.opacity(0.22))
-        #expect(UsagePalette.glassTint(for: .critical) == UsagePalette.critical.opacity(0.28))
+    @Test func lowAndCriticalHealthHaveIndicatorsWithoutTintingHealthyGroups() throws {
+        #expect(UsagePalette.healthIndicator(for: .healthy) == nil)
+        #expect(UsagePalette.healthIndicator(for: .unknown) == nil)
+        let low = try #require(UsagePalette.healthIndicator(for: .low))
+        let critical = try #require(UsagePalette.healthIndicator(for: .critical))
+        #expect(low != critical)
         #expect(GlassCard.cornerRadius == 18)
+    }
+
+    // The bar and the number beside it change colour at the same two points.
+    @Test func usageBandsChangeAtSixtyAndEightyFivePercentUsed() {
+        #expect(UsageBand(usedPercent: 0) == .normal)
+        #expect(UsageBand(usedPercent: 59.9) == .normal)
+        #expect(UsageBand(usedPercent: 60) == .warning)
+        #expect(UsageBand(usedPercent: 84.9) == .warning)
+        #expect(UsageBand(usedPercent: 85) == .critical)
+        #expect(UsageBand(usedPercent: 100) == .critical)
+    }
+
+    @Test func eachBandUsesItsOwnNativeColor() {
+        #expect(UsagePalette.barColor(for: .normal) == UsagePalette.accent)
+        #expect(UsagePalette.barColor(for: .warning) == UsagePalette.warning)
+        #expect(UsagePalette.barColor(for: .critical) == UsagePalette.critical)
     }
 }

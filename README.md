@@ -49,11 +49,11 @@ This is a fork of [burakgon/ai-usage-menubar](https://github.com/burakgon/ai-usa
 scripts/build_app.sh
 ```
 
-Builds with SwiftPM, packs `AI Usage.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usages first.
+Builds with SwiftPM, packs `AI Usages.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usages first.
 
 ### What changed from upstream
 
-- Liquid Glass cards, tinted orange or red as a limit runs low. Settings has a Style switch, Liquid Glass or Solid; Reduce Transparency always uses Solid.
+- One native Liquid Glass panel, with quiet provider groups and orange or red limit warnings. Use Settings → Liquid Glass to choose Clear, Balanced, or Frosted. macOS Reduce Transparency keeps the panel opaque and disables the slider.
 - Shows the tools it finds on this Mac (an app or command-line tool); track or hide others in Settings.
 - Read-only: no token refresh, no writes to any agent's credential store. An expired login shows "Open <tool> to refresh."
 - Refreshes every 5 minutes, and not at all in Low Power Mode, under thermal pressure, or while the display sleeps.
@@ -63,17 +63,18 @@ Builds with SwiftPM, packs `AI Usage.app` (menu bar only, signed ad hoc, not not
 - Tests moved to Swift Testing in `Tests/AIUsageTests/`. Upstream's XCTest suites remain in `AIUsageTests/` and do not run on Command Line Tools; two of them (the store and the menu-bar label) are ported.
 - Every provider talks to a fixed host that `SourceHygieneTests` checks, except Devin, which sends its key to the server named in its own `credentials.toml`.
 
-On a Mac with a notch, macOS hides any menu bar item that does not fit. If AI Usages is missing from the bar, make room (hold Command and drag another icon out) or run `open "$HOME/Applications/AI Usage.app" --args --show-panel`.
+On a Mac with a notch, macOS hides any menu bar item that does not fit. If AI Usages is missing from the bar, make room (hold Command and drag another icon out) or run `open "$HOME/Applications/AI Usages.app" --args --show-panel`.
 
 ### Launch arguments
 
 | Argument | Effect |
 | --- | --- |
 | `--show-panel` | Opens the dashboard once at launch. |
+| `--show-settings` | Opens Settings once at launch. |
 | `--appearance light\|dark` | Sets this app's own appearance. Nothing system-wide changes. |
 
 ```bash
-open "$HOME/Applications/AI Usage.app" --args --show-panel --appearance dark
+open "$HOME/Applications/AI Usages.app" --args --show-panel --appearance dark
 ```
 
 ## Supported tools
@@ -154,7 +155,7 @@ time.
 Turn on **Share with other apps** in Settings and AI Usages saves the limits
 it shows to a private file on your Mac. Shell prompts, status bars, widgets
 and terminals can read it without ever touching your sign-ins. The
-[AI Usages Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
+[AI Usage Plasma widget](https://github.com/burakgon/ai-usage-kde-widget)
 writes the same file on Linux. The [Herdr](https://herdr.dev) mod in
 [integrations/herdr](integrations/herdr) puts the limits of whichever
 computer the selected space runs on in its sidebar.
@@ -191,7 +192,7 @@ icon), and never updates itself.
 <details>
 <summary><b>Which plans work?</b></summary>
 
-Whatever plan you're on. AI Usage shows the limits each provider reports for
+Whatever plan you're on. AI Usages shows the limits each provider reports for
 your account and names the plan when the provider does.
 
 </details>
@@ -208,7 +209,7 @@ subscription usage.
 <summary><b>Why isn't <code>CLAUDE_CODE_OAUTH_TOKEN</code> used?</b></summary>
 
 Setup tokens don't include the profile scope Claude's usage endpoint requires.
-Sign in to Claude Code normally and AI Usage picks up that login.
+Sign in to Claude Code normally and AI Usages picks up that login.
 
 </details>
 
@@ -216,7 +217,7 @@ Sign in to Claude Code normally and AI Usage picks up that login.
 <summary><b>Cursor says its editor login is encrypted.</b></summary>
 
 Cursor 3.27 and later encrypt the editor's saved login with a key only Cursor
-can read, and AI Usage doesn't open another app's private storage. It reads the
+can read, and AI Usages doesn't open another app's private storage. It reads the
 Cursor CLI's login instead: install the
 [Cursor CLI](https://cursor.com/docs/cli/installation) and run `agent login`
 once.
@@ -227,12 +228,12 @@ once.
 <summary><b>Antigravity shows no quota.</b></summary>
 
 Google doesn't share the quota of some accounts. Open Antigravity or run `agy`,
-and AI Usage reads the quota from it instead.
+and AI Usages reads the quota from it instead.
 
 </details>
 
 <details>
-<summary><b>Can I redeem a reset from AI Usage?</b></summary>
+<summary><b>Can I redeem a reset from AI Usages?</b></summary>
 
 No. Resets are shown read-only. Redeem them in the provider's own app.
 

@@ -1,6 +1,6 @@
 # Share with other apps
 
-AI Usage can save the limits it shows to a file on your Mac, so other
+AI Usages can save the limits it shows to a file on your Mac, so other
 programs can show them too: a shell prompt, a status bar, a widget, or a
 terminal like [Herdr](https://herdr.dev). Turn it on in **Settings › Share with
 other apps**. On Linux, the
@@ -8,7 +8,7 @@ other apps**. On Linux, the
 2.2 or later writes the same file, with the same setting.
 
 Those programs only read the file. They never sign in or call a provider, so
-their numbers match the panel and your tools' sign-ins stay with AI Usage.
+their numbers match the panel and your tools' sign-ins stay with AI Usages.
 
 ## The file
 
@@ -28,14 +28,14 @@ Each folder holds nothing else.
 - **It's rewritten after every refresh**, and when you change a setting it
   reports, such as the number mode. Each write replaces the file whole, so a
   reader never sees half of one.
-- **It's removed** when you turn sharing off and when AI Usage quits. Only the
+- **It's removed** when you turn sharing off and when AI Usages quits. Only the
   latest reading is kept; there is no history. The Plasma widget can't clean
   up when Plasma quits, so on Linux the file stays until the next session and
   goes stale like any other.
 
 Watch the `Shared` folder to pick up each new reading as it lands. Treat a
 reading as out of date when `generatedAt` is older than twice
-`refreshIntervalSeconds` plus a minute: AI Usage stopped without cleaning up,
+`refreshIntervalSeconds` plus a minute: AI Usages stopped without cleaning up,
 or the Mac slept.
 
 ## Format
@@ -45,7 +45,7 @@ This is schema 1. Dates are ISO 8601 in UTC, without fractions:
 
 ```json
 {
-  "app": { "name": "AI Usage", "version": "0.6.0" },
+  "app": { "name": "AI Usages", "version": "0.6.0" },
   "displayMode": "left",
   "generatedAt": "2026-12-08T09:00:00Z",
   "lastRefreshAt": "2026-12-08T08:59:58Z",
@@ -84,9 +84,9 @@ This is schema 1. Dates are ISO 8601 in UTC, without fractions:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `schema` | number | `1`. Refuse a file with a higher number. |
-| `generatedAt` | date | When AI Usage wrote the file. |
-| `app` | object | `name` and `version` of the app that wrote it: `"AI Usage"` on macOS, `"AI Usage KDE"` from the Plasma widget. |
-| `refreshIntervalSeconds` | number | How often AI Usage refreshes. |
+| `generatedAt` | date | When AI Usages wrote the file. |
+| `app` | object | `name` and `version` of the app that wrote it: `"AI Usages"` on macOS, `"AI Usage KDE"` from the Plasma widget. |
+| `refreshIntervalSeconds` | number | How often AI Usages refreshes. |
 | `lastRefreshAt` | date | When the last refresh ran. |
 | `displayMode` | string | `left` or `used`: the number the panel shows. |
 | `providers` | array | The tracked tools that are installed, in the panel's order. |
@@ -117,14 +117,14 @@ This is schema 1. Dates are ISO 8601 in UTC, without fractions:
 | `resetsAt` | date or null | When the limit resets. |
 | `startsAt` | date or null | When the current window started. |
 | `runsOutAt` | date or null | When a session runs out at its average pace since it started, only when that comes before its reset. Windows of a day or longer never get one. |
-| `inMenuBar` | boolean | Whether you put this limit in AI Usage's menu bar. |
+| `inMenuBar` | boolean | Whether you put this limit in AI Usages's menu bar. |
 
 ### The rest
 
 - **`error`:** `kind` is `authentication`, `loginExpired` (the tool's own login
   has expired; open the tool to refresh it), `rateLimited`, `temporary`,
   `unexpectedResponse` or `storage`. `message` is what the panel shows.
-  `retryAt` is when AI Usage tries again, when the provider said, else `null`.
+  `retryAt` is when AI Usages tries again, when the provider said, else `null`.
 - **`extraUsage`:** `used`, `limit` (`null` without a monthly cap) and
   `currency`, an ISO code such as `USD`.
 - **`creditBalance`:** `remaining` and `usdValue`.
@@ -167,11 +167,11 @@ RPROMPT='$(ai_usage)'
 [`integrations/herdr`](../integrations/herdr) is a Herdr mod. It adds a section
 under Spaces and Agents with each tool's limits, reset times and plan, and a
 dialog with every limit. It shows the computer the selected space runs on:
-this one, or another machine connected to Herdr where AI Usage or the Plasma
+this one, or another machine connected to Herdr where AI Usages or the Plasma
 widget shares its file. It reads that machine's file through Herdr's own
 connection, once a minute.
 
-![AI Usage in Herdr's sidebar and its dialog](../integrations/herdr/preview.png)
+![AI Usages in Herdr's sidebar and its dialog](../integrations/herdr/preview.png)
 
 1. Copy `integrations/herdr/mods/ai-usage` to `~/.config/herdr-app/mods/`.
 2. Run **AI usage** from Herdr's palette to open the dialog.

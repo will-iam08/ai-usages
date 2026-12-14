@@ -51,8 +51,8 @@ extension ProviderState {
     }
 }
 
-/// The panel's card: Liquid Glass tinted by how much of the limit is left, or
-/// an opaque card with the same tint when Reduce Transparency is on.
+/// Provider groups sit on one shared glass pane. Light surface fills preserve
+/// hierarchy without stacking a second thick sheet over the entire card.
 struct GlassCard: ViewModifier {
     static let cornerRadius: CGFloat = 18
 
@@ -68,9 +68,9 @@ struct GlassCard: ViewModifier {
         if solidFallback {
             content.background(solidBackground)
         } else {
-            content.glassEffect(
-                .regular.tint(UsagePalette.glassTint(for: health)),
-                in: .rect(cornerRadius: Self.cornerRadius)
+            content.glassGroup(
+                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous),
+                solid: false
             )
         }
     }
@@ -81,31 +81,148 @@ struct GlassCard: ViewModifier {
             style: .continuous
         )
         return ZStack {
-            shape.fill(Color(nsColor: .windowBackgroundColor))
+            shape.fill(UsagePalette.solidSurface)
             if let tint = UsagePalette.solidTint(for: health) {
                 shape.fill(tint)
             }
-            shape.strokeBorder(Color.primary.opacity(0.15), lineWidth: 0.5)
+            shape.strokeBorder(UsagePalette.solidEdge, lineWidth: 0.5)
         }
     }
 }
 
-/// How much Liquid Glass the panel uses. Solid is the look the panel already
-/// falls back to when Reduce Transparency is on.
-enum GlassStyleOption: String, CaseIterable, Identifiable, Sendable {
-    case liquid
-    case solid
+/// A panel surface that is not a provider card: the footer bar and its button
+/// pill, a settings group, a plan badge. Liquid Glass in `shape`, or an opaque
+/// fill when Solid. Every glass effect in the app is drawn here or in
+/// `GlassCard`, so Reduce Transparency can switch it all off.
+struct GlassSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let solid: Bool
+    let glass: Glass
+    let solidFill: Color
+    let solidEdge: Bool
 
-    var id: Self { self }
+    func body(content: Content) -> some View {
+        if solid {
+            content.background {
+                ZStack {
+                    shape.fill(solidFill)
+                    if solidEdge {
+                        shape.strokeBorder(UsagePalette.solidEdge, lineWidth: 0.5)
+                    }
+                }
+            }
+        } else {
+            content.glassEffect(glass, in: shape)
+        }
+    }
+}
 
-    var title: String {
-        switch self {
-        case .liquid: "Liquid Glass"
-        case .solid: "Solid"
+extension View {
+    func glassSurface<S: InsettableShape>(
+        _ shape: S,
+        solid: Bool,
+        glass: Glass = .regular,
+        solidFill: Color = UsagePalette.solidSurface,
+        solidEdge: Bool = true
+    ) -> some View {
+        modifier(GlassSurface(
+            shape: shape,
+            solid: solid,
+            glass: glass,
+            solidFill: solidFill,
+            solidEdge: solidEdge
+        ))
+    }
+
+    /// An inlay defines a group without adding another refraction pass.
+    func glassGroup<S: InsettableShape>(_ shape: S, solid: Bool) -> some View {
+        background {
+            ZStack {
+                shape.fill(solid ? UsagePalette.solidSurface : UsagePalette.liquidInlay)
+                shape.strokeBorder(solid ? UsagePalette.solidEdge : UsagePalette.liquidInlayEdge, lineWidth: 0.5)
+            }
         }
     }
 
-    func usesSolidCards(reduceTransparency: Bool) -> Bool {
-        self == .solid || reduceTransparency
+    /// Solid paints its own backing. In Liquid there is no color wash or
+    /// popover material between the system glass and the window behind us.
+    @ViewBuilder
+    func panelBackground(solid: Bool, level: LiquidGlassLevel = .clear) -> some View {
+        if solid {
+            background(UsagePalette.solidPanel)
+        } else {
+            self.glassEffect(level.material, in: .rect(cornerRadius: 24))
+        }
+    }
+
+    /// A glass button, or a plain bordered one in Solid.
+    @ViewBuilder
+    func glassButtonStyle(solid: Bool) -> some View {
+        if solid {
+            buttonStyle(.bordered)
+        } else {
+            buttonStyle(.glass)
+        }
+    }
+}
+
+private enum GlassAccessibilityOverride: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    // Inject only in isolated render tests. Real views follow the OS setting.
+    var glassAccessibilityOverride: Bool? {
+        get { self[GlassAccessibilityOverride.self] }
+        set { self[GlassAccessibilityOverride.self] = newValue }
+    }
+}
+
+@propertyWrapper
+struct GlassAccessibility: DynamicProperty {
+    @Environment(\.accessibilityReduceTransparency) private var system
+    @Environment(\.glassAccessibilityOverride) private var testingOverride
+
+    var wrappedValue: Bool { testingOverride ?? system }
+}
+
+/// These are native materials, not an opacity slider over the finished view.
+enum LiquidGlassLevel: String, CaseIterable, Sendable {
+    case clear, balanced, frosted
+
+    static let defaultSelection: Self = .clear
+
+    var title: String {
+        switch self {
+        case .clear: "Clear"
+        case .balanced: "Balanced"
+        case .frosted: "Frosted"
+        }
+    }
+
+    var sliderPosition: Double {
+        switch self {
+        case .clear: 0
+        case .balanced: 1
+        case .frosted: 2
+        }
+    }
+
+    init(sliderPosition: Double) {
+        switch sliderPosition {
+        case ..<0.5: self = .clear
+        case ..<1.5: self = .balanced
+        case 1.5...: self = .frosted
+        default: self = Self.defaultSelection
+        }
+    }
+
+    @MainActor
+    var material: Glass {
+        switch self {
+        case .clear: .clear
+        case .balanced: .regular
+        case .frosted: .regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.22))
+        }
     }
 }

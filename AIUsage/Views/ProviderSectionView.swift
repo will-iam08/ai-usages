@@ -4,23 +4,19 @@ import SwiftUI
 struct ProviderSectionView: View {
     let state: ProviderState
     let displayMode: UsageDisplayMode
-    let glassStyle: GlassStyleOption
 
-    @Environment(\.accessibilityReduceTransparency)
-    private var reduceTransparency
+    @GlassAccessibility private var reduceTransparency
 
     private var solid: Bool {
-        glassStyle.usesSolidCards(reduceTransparency: reduceTransparency)
+        reduceTransparency
     }
 
     init(
         state: ProviderState,
-        displayMode: UsageDisplayMode = .used,
-        glassStyle: GlassStyleOption = .liquid
+        displayMode: UsageDisplayMode = .used
     ) {
         self.state = state
         self.displayMode = displayMode
-        self.glassStyle = glassStyle
     }
 
     var body: some View {
@@ -90,23 +86,17 @@ struct ProviderSectionView: View {
 
             if let plan = state.snapshot?.planName {
                 Text(plan)
-                    .font(.caption2.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    // Reduce Transparency draws clear glass as a dark pill
-                    // under black text in light mode, so use a fill there.
-                    .background(
-                        solid ? AnyShapeStyle(.fill.tertiary)
-                            : AnyShapeStyle(.clear),
-                        in: .capsule
-                    )
-                    .glassEffect(
-                        solid ? .identity : .clear,
-                        in: .capsule
-                    )
                     .accessibilityLabel("Plan \(plan)")
+            }
+
+            if let indicator = UsagePalette.healthIndicator(for: state.usageHealth) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(indicator)
+                    .accessibilityLabel(state.usageHealth == .critical ? "Near limit" : "Limit running low")
             }
         }
         .padding(.horizontal, 14)
@@ -433,6 +423,7 @@ private struct QuotaGrid: View {
 }
 
 private struct QuotaTile: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let window: QuotaWindow
     let measuredAt: Date
     let displayMode: UsageDisplayMode
@@ -454,6 +445,10 @@ private struct QuotaTile: View {
                         Text(percentText)
                             .font(.title3.monospacedDigit().weight(.semibold))
                             .foregroundStyle(valueTint)
+                            .contentTransition(reduceMotion ? .identity : .numericText(
+                                value: displayMode.displayedPercent(from: window.usedPercent)
+                            ))
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: percentText)
                         Text(displayMode.valueSuffix)
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.secondary)
@@ -465,14 +460,18 @@ private struct QuotaTile: View {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(.primary.opacity(0.1))
+                            .fill(.primary.opacity(0.12))
                         Capsule()
-                            .fill(progressTint)
+                            .fill(UsagePalette.barColor(for: band))
                             .frame(
                                 width: geometry.size.width *
                                     displayMode.renderedFraction(
                                         from: window.usedPercent
                                     )
+                            )
+                            .animation(
+                                reduceMotion ? nil : .easeOut(duration: 0.24),
+                                value: displayMode.renderedFraction(from: window.usedPercent)
                             )
                     }
                 }
@@ -516,19 +515,15 @@ private struct QuotaTile: View {
         return "\(value.formatted(.number.precision(.fractionLength(1))))%"
     }
 
-    private var valueTint: Color {
-        switch window.usedPercent {
-        case 85...: UsagePalette.critical
-        case 60..<85: UsagePalette.warning
-        default: Color(nsColor: .labelColor)
-        }
+    private var band: UsageBand {
+        UsageBand(usedPercent: window.usedPercent)
     }
 
-    private var progressTint: Color {
-        switch window.usedPercent {
-        case 85...: UsagePalette.critical
-        case 60..<85: UsagePalette.warning
-        default: UsagePalette.normalUsage
+    private var valueTint: Color {
+        switch band {
+        case .critical: UsagePalette.critical
+        case .warning: UsagePalette.warning
+        case .normal: Color(nsColor: .labelColor)
         }
     }
 
