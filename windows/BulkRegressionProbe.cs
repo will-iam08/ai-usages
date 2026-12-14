@@ -28,6 +28,7 @@ namespace AIUsages.Windows {
             System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             try {
                 if (args.Length == 0) {
+                    ExtendedInventory();
                     Suite("App title sets", 1 << Titles.Length, Inventory);
                     Suite("Antigravity windows", 8192, Agy);
                     Suite("Codex", 4096, i => Limits(i, true));
@@ -49,6 +50,40 @@ namespace AIUsages.Windows {
                 Console.Error.WriteLine("FAIL after {0} cases: {1}", passed, e);
                 return 1;
             }
+        }
+
+        // Extra commands get directed checks rather than expanding the original 2^15 suite.
+        private static void ExtendedInventory() {
+            var ordinary = new Dictionary<string,string> {
+                {"cline","Cline"}, {"openclaw","OpenClaw"}, {"qwen","Qwen Code"}, {"kiro-cli","Kiro CLI"},
+                {"junie","JetBrains Junie"}, {"qoder","Qoder"}, {"auggie","Augment Auggie"},
+                {"llxprt","LLxprt Code"}, {"freebuff","Freebuff"}, {"codebuddy","CodeBuddy"}, {"qwenpaw","QwenPaw"}
+            };
+            var npm = new[] {
+                Tuple.Create("pi","Pi",@"@earendil-works\pi-coding-agent"), Tuple.Create("kilo","Kilo CLI",@"@kilocode\cli"),
+                Tuple.Create("cn","Continue CLI",@"@continuedev\cli"), Tuple.Create("amp","Amp",@"@ampcode\cli"),
+                Tuple.Create("crush","Crush",@"@charmland\crush")
+            };
+            var decoys = new HashSet<string>(ordinary.Keys.Select(s => s + " Helper"), StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in ordinary)
+                if (!ToolInventory.Match(decoys, name => name == pair.Key).SequenceEqual(new[] {pair.Value}))
+                    throw new Exception("Incorrect detection: " + pair.Key);
+
+            var roots = new[] { @"C:\Shim", @"D:\Second" };
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var bare = new HashSet<string>(npm.Select(x => x.Item1)) { "kiro", "agent", "qwen-server", "codebuddy-helper" };
+            Func<List<string>> detect = () => ToolInventory.Match(decoys, bare.Contains,
+                (cmd, package) => ToolInventory.NpmShim(roots, cmd, package, files.Contains));
+            foreach (var app in npm) {
+                files.Clear();
+                files.Add(Path.Combine(roots[0], app.Item1.ToUpperInvariant() + ".cmd"));
+                string marker = @"node_modules\" + app.Item3 + @"\package.json";
+                files.Add(Path.Combine(roots[1], marker));
+                if (detect().Count != 0) throw new Exception("Unrelated installs matched: " + app.Item1);
+                files.Add(Path.Combine(roots[0], marker));
+                if (!detect().SequenceEqual(new[] {app.Item2})) throw new Exception("Wrong npm agent: " + app.Item1);
+            }
+            Console.WriteLine("PASS: 11 exact agent commands and 5 package-qualified npm shims, including split-root decoys.");
         }
 
         private static readonly string[] Titles = {

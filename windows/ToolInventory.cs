@@ -12,6 +12,10 @@ namespace AIUsages.Windows {
             public readonly string Name;
             public readonly string[] Commands;
             public readonly string[] Titles;
+            public readonly string NpmPackage;
+            public Tool(string name, string command, string npmPackage = null) : this(name, new[] {command}) {
+                NpmPackage=npmPackage;
+            }
             public Tool(string name, string[] commands, params string[] titles) {
                 Name=name; Commands=commands; Titles=titles;
             }
@@ -31,6 +35,22 @@ namespace AIUsages.Windows {
             new Tool("OpenCode", new[] {"opencode"}, "OpenCode"),
             new Tool("GitHub Copilot CLI", new[] {"copilot"}, "GitHub Copilot CLI"),
             new Tool("Aider", new[] {"aider"}, "Aider"),
+            new Tool("Cline", "cline"),
+            new Tool("OpenClaw", "openclaw"),
+            new Tool("Qwen Code", "qwen"),
+            new Tool("Kiro CLI", "kiro-cli"),
+            new Tool("JetBrains Junie", "junie"),
+            new Tool("Qoder", "qoder"),
+            new Tool("Augment Auggie", "auggie"),
+            new Tool("LLxprt Code", "llxprt"),
+            new Tool("Freebuff", "freebuff"),
+            new Tool("CodeBuddy", "codebuddy"),
+            new Tool("QwenPaw", "qwenpaw"),
+            new Tool("Pi", "pi", @"@earendil-works\pi-coding-agent"),
+            new Tool("Kilo CLI", "kilo", @"@kilocode\cli"),
+            new Tool("Continue CLI", "cn", @"@continuedev\cli"),
+            new Tool("Amp", "amp", @"@ampcode\cli"),
+            new Tool("Crush", "crush", @"@charmland\crush"),
             new Tool("Claude Desktop", new string[0], "Claude", "Claude Desktop"),
             new Tool("ChatGPT", new string[0], "ChatGPT"),
             new Tool("Jan", new string[0], "Jan", "Jan AI"),
@@ -39,11 +59,22 @@ namespace AIUsages.Windows {
         private static readonly HashSet<string> KnownTitles = new HashSet<string>(
             Known.SelectMany(tool => tool.Titles), StringComparer.OrdinalIgnoreCase);
 
-        internal static List<string> Match(ISet<string> titles, Func<string,bool> commandExists) {
+        internal static List<string> Match(ISet<string> titles, Func<string,bool> commandExists,
+            Func<string,string,bool> npmInstalled = null) {
             var result=new List<string>();
             foreach(var signature in Known)
-                if (signature.Titles.Any(titles.Contains) || signature.Commands.Any(commandExists)) result.Add(signature.Name);
+                if (signature.NpmPackage == null
+                    ? signature.Titles.Any(titles.Contains) || signature.Commands.Any(commandExists)
+                    : npmInstalled != null && npmInstalled(signature.Commands[0], signature.NpmPackage))
+                    result.Add(signature.Name);
             return result;
+        }
+
+        // Generic commands like "pi" collide. Require both sides of a Windows global
+        // npm install in one PATH directory. Check existence only; never run or parse.
+        internal static bool NpmShim(IEnumerable<string> locations, string command, string package, Func<string,bool> exists) {
+            return locations.Any(root => exists(Path.Combine(root, command + ".cmd")) &&
+                exists(Path.Combine(root, "node_modules", package, "package.json")));
         }
 
         private static bool HasCommand(List<string> locations, string command) {
@@ -90,7 +121,8 @@ namespace AIUsages.Windows {
                     (root[2] == Path.DirectorySeparatorChar || root[2] == Path.AltDirectorySeparatorChar))
                     locations.Add(root);
             }
-            return Match(titles, command => HasCommand(locations, command));
+            return Match(titles, command => HasCommand(locations, command),
+                (cmd, package) => NpmShim(locations, cmd, package, File.Exists));
         }
     }
 }
