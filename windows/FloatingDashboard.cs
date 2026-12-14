@@ -518,7 +518,13 @@ namespace AIUsages.Windows {
                         11, Quiet, false));
                 sample.Children.Add(Line("Saved " + harness.UpdatedUtc.ToLocalTime().ToString("g"), 11, Quiet, false));
             }
-            var extra=detected.Where(x => x != "Claude Code" && x != "Antigravity" && x != "DeepSeek Harness").ToArray();
+            if (detected.Contains("Devin")) DevinSection(url => {
+                if (test) return;
+                var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+                if (process != null) process.Dispose();
+            });
+            var extra=detected.Where(x => x != "Claude Code" && x != "Antigravity" && x != "DeepSeek Harness"
+                && x != "Devin").ToArray();
             if (extra.Length > 0) {
                 var inventory=Section("Also detected", "No quota reader");
                 var list=Line(String.Join("  •  ",extra), 12, Quiet, false);
@@ -527,6 +533,29 @@ namespace AIUsages.Windows {
             }
             if (!systemView) scroll.ScrollToVerticalOffset(offset);
         }
+        private Button DevinSection(Action<string> browse) {
+            // Account usage is only opened at the user's request. Local detection is not a sign-in.
+            const string address = "https://app.devin.ai/settings/usage";
+            var rows = Section("Devin", "Detected");
+            var body = new DockPanel();
+            var usage = ActionButton("View usage", 105, false);
+            usage.Margin = new Thickness(10,0,0,0);
+            usage.ToolTip = address;
+            AutomationProperties.SetName(usage, "Open Devin usage and limits in your browser");
+            DockPanel.SetDock(usage, Dock.Right);
+            body.Children.Add(usage);
+            var hint = Line("No live quota here. Use /stats in Devin CLI for session totals.", 12, Quiet, false);
+            hint.TextWrapping = TextWrapping.Wrap;
+            body.Children.Add(hint);
+            rows.Children.Add(body);
+            usage.Click += delegate {
+                try { browse(address); }
+                catch (System.ComponentModel.Win32Exception) { hint.Text = "Open in a browser: " + address; }
+                catch (InvalidOperationException) { hint.Text = "Open in a browser: " + address; }
+            };
+            return usage;
+        }
+
         private async Task ReadLocalSamples() {
             if (test || refreshing || exiting || localSampling) return;
             localSampling=true;
@@ -621,6 +650,7 @@ namespace AIUsages.Windows {
                     throw new Exception("High contrast must be opaque");
             }
             if (Icon == null) throw new Exception("Missing dashboard icon");
+            VerifyDevin();
             codex.Add(new Quota {Name="Session",Used=35,Reset=Quota.Now()+400});
             agy.Add(new Quota {Name="Gemini 5h",Used=20,Reset=0});
             harness=new HarnessUsage {Input=90, Output=5,Cached=4,Written=1,Prompt=20,Capacity=50,UpdatedUtc=DateTime.UtcNow};
@@ -657,6 +687,44 @@ namespace AIUsages.Windows {
             if (TranslucencyAllowed() && ((SolidColorBrush)sheet.Background).Color.A >= 255)
                 throw new Exception("Floating backdrop must be translucent");
         }
+        private void VerifyDevin() {
+            var names = new HashSet<string>(new[] { "Devin Helper", "Windsurf", "Devin Desktop Beta" }, StringComparer.OrdinalIgnoreCase);
+            if (ToolInventory.Match(names, name => name == "windsurf").Contains("Devin"))
+                throw new Exception("False positive Devin detection");
+            names.Clear();
+            if (!ToolInventory.Match(names, name => name == "devin").SequenceEqual(new[] { "Devin" }))
+                throw new Exception("Missing standalone Devin CLI");
+            names.Add("DEVIN DESKTOP (user)");
+            if (!ToolInventory.Match(names, name => false).SequenceEqual(new[] { "Devin" }))
+                throw new Exception("Missing standalone Devin Desktop");
+            var original = detected;
+            detected = ToolInventory.Match(names, name => name == "devin");
+            PaintProviders();
+            var labels = VisualText(providers).ToArray();
+            if (labels.Count(x => x == "Devin") != 1 || !labels.Any(x => x.Contains("/stats")) || labels.Contains("Also detected"))
+                throw new Exception("Devin needs a single card with a session usage hint");
+            var mark = ProviderMarks.Create("Devin", Ink) as System.Windows.Shapes.Path;
+            if (mark == null || mark.Data.Bounds.Width < 20 || mark.Data.Bounds.Height < 23)
+                throw new Exception("Missing or incomplete Devin mark");
+            detected = original;
+            PaintProviders();
+            if (VisualText(providers).Contains("Devin")) throw new Exception("Stale Devin card");
+
+            // Exercise click routing and browser failure without launching a browser.
+            int clicks = 0;
+            var button = DevinSection(url => {
+                if (url != "https://app.devin.ai/settings/usage") throw new Exception("Unexpected Devin destination");
+                if (++clicks > 1) throw new System.ComponentModel.Win32Exception();
+            });
+            if (clicks != 0) throw new Exception("Passive Devin access");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (clicks != 1) throw new Exception("Missing Devin click action");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!VisualText(providers).Any(x => x.Contains("https://app.devin.ai/settings/usage")))
+                throw new Exception("Missing Devin browser fallback");
+            providers.Children.RemoveAt(providers.Children.Count - 1);
+        }
+
         private static IEnumerable<string> VisualText(DependencyObject root) {
             var line=root as TextBlock;
             if (line != null) yield return line.Text;

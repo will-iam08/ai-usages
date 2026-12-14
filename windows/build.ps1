@@ -10,8 +10,8 @@ $wpfRefs = @("/r:$wpf\WindowsBase.dll","/r:$wpf\PresentationCore.dll","/r:$wpf\P
 Push-Location $PSScriptRoot
 try {
     & "$PSScriptRoot\PackIcon.ps1" "$out\AIUsages.ico"
-    # Reuse the single-path monochrome marks from the Mac asset catalog.
-    $brands = foreach ($id in 'Codex','Claude','Antigravity') {
+    # Reuse the monochrome marks from the Mac asset catalog.
+    $brands = foreach ($id in 'Codex','Claude','Antigravity','Devin') {
         $svg = "..\AIUsage\Assets.xcassets\Provider$id.imageset\provider-$($id.ToLowerInvariant()).svg"
         "/resource:$svg,brand.$id"
     }

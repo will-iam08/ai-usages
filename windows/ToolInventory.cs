@@ -22,6 +22,8 @@ namespace AIUsages.Windows {
             new Tool("DeepSeek Harness", new[] {"dsh", "deepseek-harness"}, "DeepSeek Harness"),
             new Tool("Cursor", new[] {"cursor"}, "Cursor", "Cursor (User)", "Cursor (System)"),
             new Tool("Windsurf", new[] {"windsurf"}, "Windsurf", "Windsurf (User)", "Windsurf (System)"),
+            new Tool("Devin", new[] {"devin"}, "Devin", "Devin (User)", "Devin (System)", "Devin CLI",
+                "Devin Desktop", "Devin Desktop (User)", "Devin Desktop (System)"),
             new Tool("Ollama", new[] {"ollama"}, "Ollama"),
             new Tool("LM Studio", new[] {"lms"}, "LM Studio"),
             new Tool("Gemini CLI", new[] {"gemini"}, "Gemini CLI"),

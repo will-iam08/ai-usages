@@ -92,7 +92,7 @@ namespace AIUsages.Windows {
         }
     }
 
-    // The same three single-path vector assets as the macOS build, embedded
+    // The same monochrome vector assets as the macOS build, embedded
     // in the portable executable. No runtime file paths or icon downloads.
     internal static class ProviderMarks {
         private static readonly Dictionary<string, Geometry> cache = new Dictionary<string, Geometry>();
@@ -103,8 +103,12 @@ namespace AIUsages.Windows {
                 using (var resource = typeof(ProviderMarks).Assembly.GetManifestResourceStream("brand." + key)) {
                     if (resource == null) return null;
                     using (var reader = System.Xml.XmlReader.Create(resource)) {
-                        if (!reader.ReadToFollowing("path")) return null;
-                        g = Geometry.Parse("F1 " + reader.GetAttribute("d"));
+                        // Devin's mark consists of three distinct paths in the same view box.
+                        var paths = new GeometryGroup { FillRule = FillRule.Nonzero };
+                        while (reader.ReadToFollowing("path"))
+                            paths.Children.Add(Geometry.Parse("F1 " + reader.GetAttribute("d")));
+                        if (paths.Children.Count == 0) return null;
+                        g = paths.Children.Count == 1 ? paths.Children[0] : paths;
                         g.Freeze();
                         cache[key] = g;
                     }
