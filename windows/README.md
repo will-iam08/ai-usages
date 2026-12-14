@@ -4,7 +4,7 @@ A native Windows notification-area app with Codex, Claude Code, Antigravity, and
 
 ## Install on Windows
 
-1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.8). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
+1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.9). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
 2. Right-click the ZIP, choose **Extract All**, and keep the extracted folder somewhere permanent. For a per-user install, you can use **%LOCALAPPDATA%\Programs\AI Usages Windows**. Keep **AI Usages.exe** and **ClaudeQuotaBridge.exe** together. Do not run the app from inside the ZIP.
 3. Open **AI Usages.exe**. To find it again quickly, create a shortcut to the executable. Press **Win+R**, enter **shell:programs**, then place the shortcut in that folder. Search **AI Usages** in Start.
 4. Minimizing keeps the dashboard in the taskbar. Closing moves it to the notification area by the clock. To reopen it, use the desktop or Start menu shortcut, run AI Usages.exe again, or click the tray icon. Right-click it and select **Quit** to exit. No admin rights or automatic startup are required.
@@ -21,12 +21,16 @@ The Windows preview is unsigned, so SmartScreen may warn. Download only from the
 | **Antigravity** | Detected automatically when the supported signed-in Google CLI is installed (agy 1.5.22+). | Official Gemini and shared third-party quota windows, when available. The query does not start an inference request. |
 | **DeepSeek Harness** | Use Harness normally and click **Refresh** after it saves a compatible checkpoint. A custom DSH_HOME is supported. | The latest compatible saved session’s token counts and checkpoint time. This is not a live quota, balance, or streaming counter. No API key is needed. |
 
+| **Hermes Agent** | Detects the supported local Windows installation. Choose **Read counts** to read the newest local session. | Only input, output and cached token counts and the session start time. **Clear** removes the displayed snapshot, not the Hermes session. No background scan, WSL discovery or account quota. |
+
 **Automatic discovery:** The app checks known executable names and Windows installed-app names. Tools such as Cursor, Windsurf, Ollama, LM Studio, Gemini CLI and OpenCode may appear under **Also detected** without a quota reader. It does not scan chat logs or read login tokens.
 
 **Already use a custom Claude status line?** Claude Code uses one statusLine entry. Leave yours in place unless you want to replace it or deliberately combine the two commands. Do not paste the example over the whole settings file. If you move the app folder, copy a fresh entry so it points to the new bridge path.
 
 - [Codex app-server protocol](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)
 - [Claude Code status-line setup](https://code.claude.com/docs/en/statusline)
+
+**Additional detection-only tools:** Cline, OpenClaw, Qwen Code, Kiro CLI, JetBrains Junie, Qoder, Augment Auggie, LLxprt Code, Freebuff, CodeBuddy, QwenPaw, plus recognized Windows global npm shims for Pi, Kilo, Continue, Amp and Crush. These checks do not launch the apps or read provider quotas.
 
 ## Update or remove
 

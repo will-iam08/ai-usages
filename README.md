@@ -15,8 +15,8 @@
 
 <p align="center">
   <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><img src="docs/images/download-button.png" width="259" alt="Download for Mac (Apple silicon, macOS 26 or later, ZIP)"></a>
-  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.8/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 8, ZIP)"></a><br>
-  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 8</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
+  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.9/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 9, ZIP)"></a><br>
+  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 9</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ Intel Macs are not supported.
 
 ## Windows preview
 
-[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.8/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
+[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.9/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
 
 The floating Windows dashboard has a genuinely translucent background. It discovers supported tools on the PC and shows quota meters and reset times when available. The System page graphs physical RAM use without changing Windows settings or closing programs.
 
@@ -69,11 +69,13 @@ The floating Windows dashboard has a genuinely translucent background. It discov
 | **Claude Code** | Choose **Connect Claude Code** for the optional status line setup. Once Claude reports usage, the dashboard shows five-hour and weekly limits. |
 | **DeepSeek Harness** | See input, output, and cache tokens from the latest saved session, plus the last prompt’s context when available. These counts aren’t a quota or a balance. |
 
+**More local agents.** Hermes Agent offers opt-in local session counts. Devin links to its official usage page. Other detected agents are explicitly labeled as detection-only. [Supported tools](windows/README.md#connect-usage-sources)
+
 **How I tested it.** Windows Preview 6 passed **73,728 synthetic cases**. I also checked the installed app: after closing or minimizing the window, the desktop shortcut brought back the same process. [See the results and rerun the tests](windows/TESTING.md).
 
 [Glass design notes and references](windows/GLASS.md)
 
-The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.8)
+The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.9)
 
 ## Fork notes
 
