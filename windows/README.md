@@ -41,4 +41,12 @@ To update, quit from the tray, extract the new ZIP, and replace the app files to
 
 ## Build and test
 
-From this directory, run `.\build.ps1` in PowerShell on an x64 Windows computer with .NET Framework 4.8 or later. Outputs are placed under `out`. Pass `-LiveCodex` to also validate quota using the locally installed and signed-in CLI. Pass -LiveHarness to additionally check the local numeric Harness snapshot. The default build uses synthetic data only.
+From the repository root on Windows 11 x64 with .NET Framework 4.8 or later, run:
+
+```powershell
+powershell.exe -NoProfile -File .\windows\build.ps1
+```
+
+The default build uses synthetic provider data, checks the Windows memory API and tests both dashboards. It writes to `windows\out`. Add `-LiveCodex` or `-LiveHarness` only to check a configured CLI or local checkpoint.
+
+[Windows testing guide](TESTING.md) · Case counts, expected output, optional provider checks and desktop results.

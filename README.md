@@ -69,6 +69,8 @@ The floating Windows dashboard has a genuinely translucent background. It discov
 | **Claude Code** | Choose **Connect Claude Code** for the optional status line setup. Once Claude reports usage, the dashboard shows five-hour and weekly limits. |
 | **DeepSeek Harness** | See input, output, and cache tokens from the latest saved session, plus the last prompt’s context when available. These counts aren’t a quota or a balance. |
 
+**How I tested it.** Windows Preview 6 passed **73,728 synthetic cases**. I also checked the installed app: after closing or minimizing the window, the desktop shortcut brought back the same process. [See the results and rerun the tests](windows/TESTING.md).
+
 The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.6)
 
 ## Fork notes
