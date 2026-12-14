@@ -1,10 +1,10 @@
 # AI Usages for Windows
 
-A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. The dashboard follows the Windows app theme, opting for a system-color fallback with Windows Contrast themes. It uses a Liquid Glass-inspired material drawn inside the app and respects the Windows animation setting. It does not apply desktop refraction or use the native Apple material. The macOS Tools panel and additional providers are not included.
+A native Windows notification-area app with Codex, Claude Code, Antigravity, and DeepSeek Harness readings. Windows 11 x64 and .NET Framework 4.8 or later. The floating window is genuinely translucent; it does not capture, blur, or refract the desktop. Windows high-contrast and disabled transparency use opaque surfaces.
 
 ## Install on Windows
 
-1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.5). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
+1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.6). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
 2. Right-click the ZIP, choose **Extract All**, and keep the extracted folder somewhere permanent. For a per-user install, you can use **%LOCALAPPDATA%\Programs\AI Usages Windows**. Keep **AI Usages.exe** and **ClaudeQuotaBridge.exe** together. Do not run the app from inside the ZIP.
 3. Open **AI Usages.exe**. To find it again quickly, create a shortcut to the executable. Press **Win+R**, enter **shell:programs**, then place the shortcut in that folder. Search **AI Usages** in Start.
 4. Minimizing keeps the dashboard in the taskbar. Closing moves it to the notification area by the clock. To reopen it, use the desktop or Start menu shortcut, run AI Usages.exe again, or click the tray icon. Right-click it and select **Quit** to exit. No admin rights or automatic startup are required.
@@ -17,7 +17,10 @@ The Windows preview is unsigned, so SmartScreen may warn. Download only from the
 | --- | --- | --- |
 | **Codex** | Install the Windows Codex CLI and sign in with ChatGPT. Click **Refresh**. | Plan quota and reset times, if reported by the account. AI Usages reads from the local CLI app-server without starting an inference request. |
 | **Claude Code** | Click **Connect Claude Code**. Copy the generated entry and merge just the statusLine key into **%USERPROFILE%\.claude\settings.json**. Open Claude Code normally so it can produce a fresh status line. | The bridge stores only percentages, reset times, and the observation time on this PC. Observations expire after a day. After a reset, the app waits for a new reading. |
+| **Antigravity** | Detected automatically when the supported signed-in Google CLI is installed (agy 1.5.22+). | Official Gemini and shared third-party quota windows, when available. The query does not start an inference request. |
 | **DeepSeek Harness** | Use Harness normally and click **Refresh** after it saves a compatible checkpoint. A custom DSH_HOME is supported. | The latest compatible saved session’s token counts and checkpoint time. This is not a live quota, balance, or streaming counter. No API key is needed. |
+
+**Automatic discovery:** The app checks known executable names and Windows installed-app names. Tools such as Cursor, Windsurf, Ollama, LM Studio, Gemini CLI and OpenCode may appear under **Also detected** without a quota reader. It does not scan chat logs or read login tokens.
 
 **Already use a custom Claude status line?** Claude Code uses one statusLine entry. Leave yours in place unless you want to replace it or deliberately combine the two commands. Do not paste the example over the whole settings file. If you move the app folder, copy a fresh entry so it points to the new bridge path.
 
@@ -32,7 +35,9 @@ To update, quit from the tray, extract the new ZIP, and replace the app files to
 
 - **Glass**: choose Clear, Balanced, or Frosted. The choice is saved on this PC. The desktop and other windows are never captured.
 - **Pin / Unpin**: temporarily keep the dashboard above other apps until you unpin it or quit.
-- **Left / Used**: compare the same Codex and Claude Code percentages. The reset countdown appears next to each valid quota; hover over the card text to see the exact local reset times. Harness still shows its saved-checkpoint time, not a quota reset.
+- **Left / Used**: compare the same Codex, Claude Code and Antigravity percentages. The reset countdown appears next to each valid quota; hover over a quota row to see the exact local reset times. Harness still shows its saved-checkpoint time, not a quota reset.
+
+- **System** opens a live physical-memory graph and shows large process working sets. Sampling stops when hidden or minimized, and the page never kills processes or clears memory.
 
 ## Build and test
 

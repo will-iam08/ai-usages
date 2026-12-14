@@ -11,7 +11,7 @@ using Timer = System.Windows.Forms.Timer;
 namespace AIUsages.Windows {
     internal static class Program {
         [STAThread]
-        private static void Main(string[] args) {
+        internal static void Run(string[] args) {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (Array.IndexOf(args, "--smoke-test") >= 0) {

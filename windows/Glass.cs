@@ -122,15 +122,29 @@ namespace AIUsages.Windows {
             DoubleBuffered = true;
             SetStyle(ControlStyles.ResizeRedraw, true);
         }
-        protected override void OnPaintBackground(PaintEventArgs e) {
-            if (SystemInformation.HighContrast) { e.Graphics.Clear(SystemColors.Window); return; }
-            if (Width < 1 || Height < 1) return;
+        internal void PaintLayer(Graphics graphics, Point offset) {
+            if (SystemInformation.HighContrast) { graphics.Clear(SystemColors.Window); return; }
+            if (Width < 1 || Height < 1) { graphics.Clear(Glass.Base(light)); return; }
             if (backdrop == null || backdrop.Size != ClientSize) {
                 if (backdrop != null) backdrop.Dispose();
                 backdrop = new Bitmap(Width, Height);
                 using (var g = Graphics.FromImage(backdrop)) Glass.Canvas(g, ClientRectangle, light);
             }
-            e.Graphics.DrawImageUnscaled(backdrop, Point.Empty);
+            graphics.DrawImageUnscaled(backdrop, -offset.X, -offset.Y);
+        }
+        internal static void PaintBehind(Control control, Graphics graphics, bool light) {
+            graphics.Clear(SystemInformation.HighContrast ? SystemColors.Window : Glass.Base(light));
+            Control parent = control.Parent;
+            Point offset = control.Location;
+            while (parent != null) {
+                var scene = parent as GlassCanvas;
+                if (scene != null) { scene.PaintLayer(graphics, offset); return; }
+                offset.Offset(parent.Location);
+                parent = parent.Parent;
+            }
+        }
+        protected override void OnPaintBackground(PaintEventArgs e) {
+            PaintLayer(e.Graphics, Point.Empty);
         }
         protected override void Dispose(bool disposing) {
             if (disposing && backdrop != null) backdrop.Dispose();
@@ -147,8 +161,7 @@ namespace AIUsages.Windows {
         internal GlassGroup(bool light) {
             this.light = light;
             DoubleBuffered = true;
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
+            SetStyle(ControlStyles.Opaque | ControlStyles.ResizeRedraw, true);
             slide = new Timer { Interval = 15 };
             slide.Tick += delegate {
                 float t = Math.Min(1f, clock.ElapsedMilliseconds / 160f);
@@ -171,14 +184,17 @@ namespace AIUsages.Windows {
             }
             start = position; clock.Restart(); slide.Start();
         }
-        protected override void OnPaintBackground(PaintEventArgs e) {
-            base.OnPaintBackground(e);
+        protected override void OnPaint(PaintEventArgs e) {
+            GlassCanvas.PaintBehind(this, e.Graphics, light);
+            PaintGlass(e.Graphics, Point.Empty);
+        }
+        internal void PaintGlass(Graphics graphics, Point offset) {
             if (SystemInformation.HighContrast) return;
-            Glass.Surface(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Height / 2f, light, false, 0, level);
-            float available = Math.Max(0, Width - Padding.Horizontal);
-            float cell = available / 2f;
-            Glass.Surface(e.Graphics, new RectangleF(Padding.Left + cell * position + 1, Padding.Top + 1,
-                cell - 3, Height - Padding.Vertical - 3), Height / 2f, light, true, 0, level);
+            Glass.Surface(graphics, new RectangleF(1 - offset.X, 1 - offset.Y, Width - 3, Height - 3),
+                Height / 2f, light, false, 0, level);
+            float cell = Math.Max(0, Width - Padding.Horizontal) / 2f;
+            Glass.Surface(graphics, new RectangleF(Padding.Left + cell * position + 1 - offset.X,
+                Padding.Top + 1 - offset.Y, cell - 3, Height - Padding.Vertical - 3), Height / 2f, light, true, 0, level);
         }
         protected override void Dispose(bool disposing) {
             if (disposing && slide != null) slide.Dispose();
@@ -226,11 +242,11 @@ namespace AIUsages.Windows {
         internal GlassButton(string caption, bool light) {
             this.light = light;
             Text = caption;
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
-                | ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
+            UseVisualStyleBackColor = false;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+                | ControlStyles.Opaque | ControlStyles.ResizeRedraw, true);
             AccessibleName = caption;
             transition = new Timer { Interval = 15 };
             transition.Tick += delegate {
@@ -258,6 +274,11 @@ namespace AIUsages.Windows {
             var g = e.Graphics;
             var area = ClientRectangle;
             if (area.Width < 4 || area.Height < 4) return;
+            // Paint every pixel from the same app-owned backdrop as the parent, not from
+            // WinForms fake transparency or the OS stock button background.
+            GlassCanvas.PaintBehind(this, g, light);
+            var group = Parent as GlassGroup;
+            if (group != null) group.PaintGlass(g, Location);
             if (SystemInformation.HighContrast) {
                 using (var bg = new SolidBrush(selected ? SystemColors.Highlight : SystemColors.Window)) g.FillRectangle(bg, area);
                 ControlPaint.DrawBorder(g, area, SystemColors.WindowText, ButtonBorderStyle.Solid);
