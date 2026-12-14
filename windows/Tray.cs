@@ -15,8 +15,12 @@ namespace AIUsages.Windows {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (Array.IndexOf(args, "--smoke-test") >= 0) {
-                using (var form = new Dashboard(true)) {
-                    form.Show(); Application.DoEvents(); form.VerifySmoke();
+                foreach (bool light in new[] { false, true }) {
+                    using (var form = new Dashboard(true, light)) {
+                        form.ShowInTaskbar = false;
+                        form.Opacity = 0;
+                        form.Show(); Application.DoEvents(); form.VerifySmoke();
+                    }
                 }
                 return;
             }
@@ -37,7 +41,9 @@ namespace AIUsages.Windows {
         private readonly NotifyIcon tray;
         private readonly ContextMenuStrip trayMenu;
         private readonly Timer timer;
-        private readonly Button refresh, left, used;
+        private readonly Button refresh;
+        private readonly GlassButton left, used;
+        private readonly bool light;
         private readonly Label codex, claude, harness;
         private HarnessUsage harnessUsage;
         private bool harnessBusy;
@@ -45,56 +51,68 @@ namespace AIUsages.Windows {
         private DateTime lastAttempt;
         private List<Quota> codexLimits = new List<Quota>(), claudeLimits = new List<Quota>();
         private string codexMessage = "Checking the installed Codex CLI...";
-        private static Color Canvas { get { return SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(21, 26, 35); } }
-        private static Color Surface { get { return SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(34, 42, 55); } }
-        private static Color Ink { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(247, 249, 252); } }
-        private static Color Muted { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(177, 194, 214); } }
-        private static Color Accent { get { return SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(42, 69, 110); } }
+        private Color Ink { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Glass.Ink(light); } }
+        private Color Muted { get { return SystemInformation.HighContrast ? SystemColors.WindowText : Glass.Muted(light); } }
 
-        public Dashboard(bool test) {
-            smoke = test;
+        public Dashboard(bool test, bool? palette = null) {
+            smoke = test; light = palette ?? Glass.Light;
             Text = "AI Usages";
             Icon = SystemIcons.Application;
             AutoScaleMode = AutoScaleMode.Dpi;
-            Size = new Size(510, 665);
-            MinimumSize = new Size(455, 610);
+            ClientSize = new Size(476, 614);
+            MinimumSize = new Size(440, 620);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Canvas; ForeColor = Ink; Font = new Font("Segoe UI", 10);
+            BackColor = SystemInformation.HighContrast ? SystemColors.Window : Glass.Base(light);
+            ForeColor = Ink; Font = new Font("Segoe UI", 10);
+            DoubleBuffered = true;
             KeyPreview = true;
             KeyDown += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !smoke) Hide(); };
 
-            var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 6, Dock = DockStyle.Fill, Padding = new Padding(18) };
+            var layout = new GlassCanvas(light) { ColumnCount = 1, RowCount = 6, Dock = DockStyle.Fill, Padding = new Padding(19, 14, 19, 10) };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 79));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 31));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 31));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 55));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
 
-            var header = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, Dock = DockStyle.Fill, Margin = Padding.Empty };
+            var header = new TableLayoutPanel { ColumnCount = 2, RowCount = 2, Dock = DockStyle.Fill,
+                BackColor = Color.Transparent, Margin = new Padding(5, 0, 3, 9) };
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 148));
+            header.RowStyles.Add(new RowStyle(SizeType.Absolute, 21));
+            header.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var eyebrow = new Label { Text = "USAGE OVERVIEW", Dock = DockStyle.Fill, ForeColor = Muted,
+                Margin = Padding.Empty, Font = new Font("Segoe UI Semibold", 8), TextAlign = ContentAlignment.BottomLeft };
             var title = new Label { Text = "AI Usages", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 21, FontStyle.Bold), AutoEllipsis = true };
+                Margin = Padding.Empty, Font = new Font("Segoe UI Variable Display", 24, FontStyle.Bold), AutoEllipsis = true };
+            var toggle = new GlassGroup(light) { ColumnCount = 2, RowCount = 1, Height = 42,
+                Dock = DockStyle.Bottom, Margin = new Padding(0, 0, 0, 9), Padding = new Padding(4) };
+            toggle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); toggle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             left = ButtonFor("Left"); used = ButtonFor("Used");
+            left.Dock = used.Dock = DockStyle.Fill;
+            left.Margin = used.Margin = Padding.Empty;
             left.Click += delegate { ShowMode(false); }; used.Click += delegate { ShowMode(true); };
-            header.Controls.Add(title, 0, 0); header.Controls.Add(left, 1, 0); header.Controls.Add(used, 2, 0);
-            layout.Controls.Add(header, 0, 0);
+            toggle.Controls.Add(left, 0, 0); toggle.Controls.Add(used, 1, 0);
+            header.Controls.Add(eyebrow, 0, 0); header.Controls.Add(title, 0, 1); header.Controls.Add(toggle, 1, 0);
+            header.SetRowSpan(toggle, 2); layout.Controls.Add(header, 0, 0);
 
-            codex = AddCard(layout, "Codex", 1); claude = AddCard(layout, "Claude Code", 2);
-            harness = AddCard(layout, "DeepSeek Harness", 3);
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false, Padding = new Padding(0, 7, 0, 0) };
-            refresh = ButtonFor("Refresh"); refresh.Width = 100;
+            codex = AddCard(layout, "Codex", 1, light ? Color.FromArgb(40, 114, 125) : Color.FromArgb(132, 234, 225));
+            claude = AddCard(layout, "Claude Code", 2, light ? Color.FromArgb(170, 74, 53) : Color.FromArgb(255, 180, 152));
+            harness = AddCard(layout, "DeepSeek Harness", 3, light ? Color.FromArgb(81, 74, 164) : Color.FromArgb(183, 179, 255));
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = Padding.Empty,
+                WrapContents = false, Padding = new Padding(0, 5, 0, 0) };
+            var refreshButton = ButtonFor("Refresh"); refreshButton.Selected = true;
+            refresh = refreshButton; refresh.Width = 116;
             refresh.Click += async delegate { await RefreshQuotas(); };
-            var setup = ButtonFor("Connect Claude Code"); setup.Width = 166;
+            var setup = ButtonFor("Connect Claude Code"); setup.Width = 173;
             setup.Click += delegate { ClaudeHelp(); };
             actions.Controls.Add(refresh); actions.Controls.Add(setup); layout.Controls.Add(actions, 0, 4);
-            layout.Controls.Add(new Label { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = Muted,
-                Text = "Windows preview  |  No usage data sent by this app" }, 0, 5);
+            layout.Controls.Add(new Label { Dock = DockStyle.Fill, BackColor = Color.Transparent, AutoEllipsis = true, ForeColor = Muted,
+                Font = new Font("Segoe UI", 9), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(5, 0, 0, 0),
+                Text = "WINDOWS PREVIEW   /   Usage stays on this PC" }, 0, 5);
             Controls.Add(layout);
-
             trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open AI Usages", null, delegate { Reveal(); });
             trayMenu.Items.Add("Quit", null, delegate { quitting = true; Close(); });
@@ -115,20 +133,22 @@ namespace AIUsages.Windows {
             ShowMode(false);
         }
 
-        private static Label AddCard(TableLayoutPanel into, string title, int row) {
-            var card = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 8, 14, 10),
-                Margin = new Padding(0, 0, 0, 10), BackColor = Surface };
-            var name = new Label { Text = title, Font = new Font("Segoe UI", 14, FontStyle.Bold),
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            Glass.Frame(Handle, light);
+        }
+        private Label AddCard(TableLayoutPanel into, string title, int row, Color hue) {
+            var card = new GlassCard(light, hue) { Dock = DockStyle.Fill, Padding = new Padding(33, 8, 16, 10),
+                Margin = new Padding(0, 0, 0, 12) };
+            var name = new Label { Text = title, Font = new Font("Segoe UI Semibold", 13),
                 Dock = DockStyle.Top, Height = 35, ForeColor = Ink };
-            var state = new Label { Dock = DockStyle.Fill, ForeColor = Muted, AutoEllipsis = true, AccessibleName = title + " quota" };
+            var state = new Label { Dock = DockStyle.Fill, ForeColor = Muted, AutoEllipsis = true, AccessibleName = title + " usage" };
             card.Controls.Add(state); card.Controls.Add(name); into.Controls.Add(card, 0, row);
             return state;
         }
-        private static Button ButtonFor(string name) {
-            var button = new Button { Text = name, FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Ink,
-                Height = 36, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 6, 0) };
-            button.FlatAppearance.BorderColor = SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(84, 104, 133);
-            return button;
+        private GlassButton ButtonFor(string name) {
+            return new GlassButton(name, light) { Height = 39, Anchor = AnchorStyles.Left,
+                Font = new Font("Segoe UI Semibold", 10), Margin = new Padding(0, 0, 8, 0) };
         }
         private async void Reveal() {
             Show(); WindowState = FormWindowState.Normal; Activate();
@@ -137,9 +157,7 @@ namespace AIUsages.Windows {
         }
         private void ShowMode(bool value) {
             showingUsed = value;
-            left.BackColor = !value ? Accent : Surface; used.BackColor = value ? Accent : Surface;
-            left.ForeColor = !value && SystemInformation.HighContrast ? SystemColors.HighlightText : Ink;
-            used.ForeColor = value && SystemInformation.HighContrast ? SystemColors.HighlightText : Ink;
+            left.Selected = !value; used.Selected = value;
             left.AccessibleDescription = !value ? "Selected" : "Show percentage left";
             used.AccessibleDescription = value ? "Selected" : "Show percentage used";
             PaintData();
@@ -236,6 +254,18 @@ namespace AIUsages.Windows {
             if (!codex.Text.Contains("35% used") || !claude.Text.Contains("20% used")) throw new Exception("Used view");
             if (!harness.Text.Contains("100 tokens") || harness.Text.Contains("% used")) throw new Exception("Harness is not a quota");
             if (trayMenu.Items.Count != 2) throw new Exception("Tray actions");
+            if (left.Bounds.IntersectsWith(used.Bounds) || !left.TabStop || !used.TabStop ||
+                used.AccessibleDescription != "Selected") throw new Exception("Glass mode selector");
+            left.PerformClick(); Application.DoEvents();
+            if (left.AccessibleDescription != "Selected" || !codex.Text.Contains("65% left"))
+                throw new Exception("Return to left mode");
+            Size = MinimumSize; Application.DoEvents();
+            foreach (var label in new[] { codex, claude, harness }) {
+                int required = 0;
+                foreach (var row in label.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None))
+                    required += TextRenderer.MeasureText(row, label.Font, new Size(label.Width, 0), TextFormatFlags.WordBreak).Height;
+                if (required > label.Height) throw new Exception("Dashboard data clips at minimum size");
+            }
         }
         protected override void Dispose(bool disposing) {
             if (disposing) {

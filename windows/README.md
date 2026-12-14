@@ -1,6 +1,6 @@
 # AI Usages for Windows
 
-A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. It does not include the macOS-only Liquid Glass, Tools, or other providers.
+A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. The dashboard follows the Windows app theme and uses a Liquid Glass-inspired material drawn inside the app, with a high-contrast fallback and reduced-motion support for the controls. It does not apply desktop refraction or use the native Apple material. The macOS Tools panel and additional providers are not included.
 
 ## Use the portable build
 

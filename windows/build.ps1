@@ -6,7 +6,7 @@ $out = Join-Path $PSScriptRoot 'out'
 $null = New-Item -ItemType Directory -Path $out -Force
 Push-Location $PSScriptRoot
 try {
-    & $csc /nologo /optimize+ /platform:x64 /target:winexe "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Tray.cs
+    & $csc /nologo /optimize+ /platform:x64 /target:winexe "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /optimize+ /platform:x64 /target:exe "/out:$out\ClaudeQuotaBridge.exe" /r:System.Web.Extensions.dll Quota.cs ClaudeBridge.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
