@@ -46,6 +46,20 @@ struct SettingsView: View {
     @GlassAccessibility private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(
+        store: UsageStore, preferences: AppPreferences, launchAtLogin: LaunchAtLoginController,
+        sharing: UsageSharingController? = nil,
+        initialDestination: SettingsDestination = .general,
+        showDashboard: @escaping @MainActor () -> Void = {}
+    ) {
+        self.store = store
+        self.preferences = preferences
+        self.launchAtLogin = launchAtLogin
+        self.sharing = sharing
+        self.showDashboard = showDashboard
+        _destination = State(initialValue: initialDestination)
+    }
+
     private var visibleProviders: [ProviderID] {
         preferences.providerOrder.filter { store.states[$0]?.isToolInstalled != false }
     }

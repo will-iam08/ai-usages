@@ -68,12 +68,14 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
         services.sharing.start()
         installMainMenu()
 
-        if options.showPanel || options.showSettings {
+        if options.showPanel || options.showSettings || options.showTools {
             // The status item needs a moment to be laid out before the panel
             // can anchor to it.
             Task {
                 try? await Task.sleep(for: .milliseconds(600))
-                if options.showSettings {
+                if options.showTools {
+                    menuBarController.showTools()
+                } else if options.showSettings {
                     menuBarController.showSettings()
                 } else {
                     menuBarController.showDashboard()

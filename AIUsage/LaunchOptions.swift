@@ -2,7 +2,7 @@ import AppKit
 
 /// Arguments the app understands at launch, for trying it without clicking:
 /// `--show-panel` opens the dashboard once, `--show-settings` opens Settings
-/// once instead, and `--appearance light|dark` sets this app's own
+/// once instead, \`--show-tools\` opens Tools, and `--appearance light|dark` sets this app's own
 /// appearance, never the system's.
 struct LaunchOptions: Equatable {
     enum Appearance: String, Equatable {
@@ -18,6 +18,7 @@ struct LaunchOptions: Equatable {
 
     var showPanel = false
     var showSettings = false
+    var showTools = false
     var appearance: Appearance?
 
     init() {}
@@ -33,6 +34,9 @@ struct LaunchOptions: Equatable {
                 index += 1
             case "--show-settings":
                 showSettings = true
+                index += 1
+            case "--show-tools":
+                showTools = true
                 index += 1
             case "--appearance":
                 if index + 1 < arguments.count,

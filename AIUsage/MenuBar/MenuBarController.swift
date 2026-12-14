@@ -371,12 +371,13 @@ enum MenuBarStatusImageRenderer {
 enum MenuBarPanelRoute: Equatable {
     case dashboard
     case settings
+    case tools
 
     var width: CGFloat {
         switch self {
         case .dashboard:
             392
-        case .settings:
+        case .settings, .tools:
             560
         }
     }
@@ -421,7 +422,11 @@ enum MenuBarPanelPlacement {
 enum GlassPanelMotion {
     static let openingDuration: TimeInterval = 0.25
     static let closingDuration: TimeInterval = 0.18
-    static let routeDuration: TimeInterval = 0.17
+    static let routeDuration: TimeInterval = 0.25
+    static func routeOffset(from previous: MenuBarPanelRoute, to next: MenuBarPanelRoute) -> CGFloat {
+        if previous == next { return 0 }
+        return next == .dashboard ? -32 : 32
+    }
     static let openingLift: CGFloat = 6
     static let closingLift: CGFloat = 4
 
@@ -433,6 +438,9 @@ enum GlassPanelMotion {
 @MainActor
 final class UsageGlassPanel: NSPanel {
     var onDismiss: (() -> Void)?
+    private(set) var isTransitioningRoute = false
+    private var routeGeneration = 0
+
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
@@ -472,7 +480,49 @@ final class UsageGlassPanel: NSPanel {
         }
     }
 
+    func presentRoute(
+        destination frame: CGRect, entranceOffset: CGFloat, settled: @escaping @MainActor @Sendable () -> Void
+    ) {
+        routeGeneration += 1
+        let generation = routeGeneration
+        guard GlassPanelMotion.shouldAnimate(requested: entranceOffset != 0,
+                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) else {
+            isTransitioningRoute = false
+            setFrame(frame, display: true)
+            present(animate: false)
+            settled()
+            return
+        }
+        isTransitioningRoute = true
+        let curve = CAMediaTimingFunction(controlPoints: 0.20, 0.80, 0.30, 1.0)
+        if let layer = contentView?.layer {
+            let slide = CABasicAnimation(keyPath: "transform.translation.x")
+            slide.fromValue = entranceOffset
+            slide.toValue = 0
+            slide.duration = GlassPanelMotion.routeDuration
+            slide.timingFunction = curve
+            slide.isAdditive = true
+            layer.add(slide, forKey: "settings-route-slide")
+        }
+        alphaValue = 0.62
+        makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = GlassPanelMotion.routeDuration
+            context.timingFunction = curve
+            animator().setFrame(frame, display: true)
+            animator().alphaValue = 1
+        } completionHandler: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.routeGeneration == generation else { return }
+                self.isTransitioningRoute = false
+                settled()
+            }
+        }
+    }
+
     func animateOut(_ done: @escaping @MainActor @Sendable () -> Void) {
+        routeGeneration += 1
+        isTransitioningRoute = false
         ignoresMouseEvents = true
         guard GlassPanelMotion.shouldAnimate(requested: isVisible,
                 reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) else {
@@ -636,13 +686,23 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         showPanel(route: .dashboard)
     }
 
+    func showTools() {
+        showPanel(route: .tools)
+    }
+
     private func showPanel(route: MenuBarPanelRoute) {
         guard isStarted, !isQuitting, placement != nil else { return }
         finishClosingPanel()
         if let panel, panel.isVisible {
-            let changesPage = panelRoute != route
-            if changesPage { installContent(for: route, in: panel) }
-            panel.present(animate: changesPage)
+            let previous = panelRoute
+            guard previous != route else { return }
+            installContent(for: route, in: panel, resizeImmediately: false)
+            let frame = fittedPanelFrame() ?? panel.frame
+            panel.presentRoute(destination: frame,
+                               entranceOffset: GlassPanelMotion.routeOffset(from: previous, to: route)) { [weak self, weak panel] in
+                guard let self, let panel, self.panel === panel else { return }
+                self.updatePanelFrame()
+            }
             return
         }
 
@@ -660,18 +720,22 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         installDismissalObservers()
     }
 
-    private func installContent(for route: MenuBarPanelRoute, in panel: UsageGlassPanel) {
+    private func installContent(
+        for route: MenuBarPanelRoute, in panel: UsageGlassPanel, resizeImmediately: Bool = true
+    ) {
         let rootView: AnyView
         switch route {
         case .dashboard:
             rootView = AnyView(DashboardRootView(
                 store: store, launchAtLogin: launchAtLogin, preferences: preferences,
-                maxHeight: panelMaxHeight, openSettings: { [weak self] in self?.showSettings() }
+                maxHeight: panelMaxHeight, openSettings: { [weak self] in self?.showSettings() },
+                openTools: { [weak self] in self?.showTools() }
             ))
-        case .settings:
+        case .settings, .tools:
             rootView = AnyView(SettingsRootView(
                 store: store, preferences: preferences, launchAtLogin: launchAtLogin,
-                sharing: sharing, showDashboard: { [weak self] in self?.showDashboard() }
+                sharing: sharing, initialDestination: route == .tools ? .tools : .general,
+                showDashboard: { [weak self] in self?.showDashboard() }
             ))
         }
 
@@ -687,7 +751,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         panelHost?.onSizeChange = nil
         panelHost = host
         panel.contentViewController = host
-        updatePanelFrame()
+        if resizeImmediately { updatePanelFrame() }
         host.onSizeChange = { [weak self, weak host] in
             // AppKit may report during layout. Resize only on the next turn
             // and do not let a notification from an old page resize the panel.
@@ -718,19 +782,22 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         return MenuBarPanelPlacement.availableHeight(in: screen.visibleFrame, anchor: anchor)
     }
 
-    private func updatePanelFrame() {
-        guard !isLayingOut, let panel, let host = panelHost,
-              let (screen, anchor) = placement else { return }
-        isLayingOut = true
-        defer { isLayingOut = false }
+    private func fittedPanelFrame() -> CGRect? {
+        guard let host = panelHost, let (screen, anchor) = placement else { return nil }
         let proposed = NSSize(width: panelRoute.width,
                               height: MenuBarPanelPlacement.availableHeight(in: screen.visibleFrame, anchor: anchor))
         let measured = host.sizeThatFits(in: proposed)
-        let frame = MenuBarPanelPlacement.frame(
+        return MenuBarPanelPlacement.frame(
             size: CGSize(width: proposed.width, height: ceil(measured.height)),
             visibleFrame: screen.visibleFrame, anchor: anchor
         )
-        if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+
+    private func updatePanelFrame() {
+        guard !isLayingOut, let panel, !panel.isTransitioningRoute else { return }
+        isLayingOut = true
+        defer { isLayingOut = false }
+        if let frame = fittedPanelFrame(), panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
     private func installDismissalObservers() {
@@ -888,6 +955,7 @@ private struct DashboardRootView: View {
     @Bindable var preferences: AppPreferences
     let maxHeight: CGFloat?
     let openSettings: @MainActor () -> Void
+    let openTools: @MainActor () -> Void
 
     var body: some View {
         DashboardView(
@@ -897,6 +965,7 @@ private struct DashboardRootView: View {
             liquidGlassLevel: preferences.liquidGlassLevel,
             refreshInterval: $preferences.refreshInterval,
             openSettings: openSettings,
+            openTools: openTools,
             providerOrder: preferences.providerOrder,
             maxHeight: maxHeight
         )
@@ -908,6 +977,7 @@ private struct SettingsRootView: View {
     @Bindable var preferences: AppPreferences
     @Bindable var launchAtLogin: LaunchAtLoginController
     let sharing: UsageSharingController?
+    let initialDestination: SettingsDestination
     let showDashboard: @MainActor () -> Void
 
     var body: some View {
@@ -916,6 +986,7 @@ private struct SettingsRootView: View {
             preferences: preferences,
             launchAtLogin: launchAtLogin,
             sharing: sharing,
+            initialDestination: initialDestination,
             showDashboard: showDashboard
         )
     }

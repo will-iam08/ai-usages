@@ -8,6 +8,7 @@ struct DashboardView: View {
     var liquidGlassLevel: LiquidGlassLevel
     @Binding var refreshInterval: RefreshIntervalOption
     var openSettings: @MainActor () -> Void = {}
+    var openTools: @MainActor () -> Void = {}
     var providerOrder: [ProviderID] = ProviderID.allCases
     var maxHeight: CGFloat?
 
@@ -17,6 +18,7 @@ struct DashboardView: View {
             usageDisplayMode: $usageDisplayMode,
             liquidGlassLevel: liquidGlassLevel,
             openSettings: openSettings,
+            openTools: openTools,
             providerOrder: providerOrder,
             maxHeight: maxHeight
         )
@@ -37,6 +39,7 @@ struct DashboardPanel: View {
     @Binding var usageDisplayMode: UsageDisplayMode
     var liquidGlassLevel: LiquidGlassLevel
     var openSettings: @MainActor () -> Void = {}
+    var openTools: @MainActor () -> Void = {}
     var providerOrder: [ProviderID] = ProviderID.allCases
     var maxHeight: CGFloat?
 
@@ -100,6 +103,14 @@ struct DashboardPanel: View {
                 }
                 .help(isRefreshing ? "Refreshing usage" : "Refresh now")
                 .disabled(isRefreshing)
+
+                Button(action: openTools) {
+                    Image(systemName: "wrench.and.screwdriver")
+                        .font(.system(size: RefreshButtonLabel.symbolSize, weight: .medium))
+                        .frame(width: RefreshButtonLabel.size, height: RefreshButtonLabel.size)
+                }
+                .help("Usage and cleanup tools")
+                .accessibilityLabel("Tools")
 
                 Button(action: openSettings) {
                     SettingsButtonLabel()

@@ -42,4 +42,10 @@ import Testing
         // The program name is never an option.
         #expect(!LaunchOptions(arguments: ["--show-panel"]).showPanel)
     }
+    @Test func opensToolsDirectly() {
+        let options = LaunchOptions(arguments: ["AIUsage", "--show-tools"])
+        #expect(options.showTools)
+        #expect(!options.showPanel)
+        #expect(!options.showSettings)
+    }
 }
