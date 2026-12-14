@@ -102,4 +102,4 @@ See [design references and limitations](GLASS.md) for the Apple and Windows comp
 
 ## Preview 9 agent discovery
 
-All 73,728 existing deterministic cases and both dashboard startup checks passed on the combined build. The Windows build also now checks 16 additional agent signatures (including split-root npm decoys), Hermes local read-only and WAL fixtures, and Devin's link behavior with a fake browser. The separate WPF motion probe still passes. No live Hermes or Devin account was used for these tests.
+All 73,728 existing deterministic cases and both dashboard startup checks passed on the combined build. The Windows build also now checks 16 additional agent signatures (including split-root npm decoys), Hermes local read-only and WAL fixtures, and Devin's link behavior with a fake browser. The separate WPF motion probe still passes. Independent validation passed 2,904 synthetic assertions, including 432 for agent signatures and cards in both themes. No live Hermes or Devin account was used for these tests.
