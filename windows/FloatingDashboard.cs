@@ -144,11 +144,11 @@ namespace AIUsages.Windows {
             StateChanged += delegate {
                 SyncSystemSampling();
                 if (WindowState == WindowState.Minimized) PanelMotion.Reset(sheet);
-                else if (IsVisible && !test) PanelMotion.Open(sheet, chrome);
+                else if (IsVisible && !test) OpenAnimated();
             };
             IsVisibleChanged += delegate {
                 SyncSystemSampling();
-                if (IsVisible && !test) PanelMotion.Open(sheet, chrome);
+                if (IsVisible && !test) OpenAnimated();
             };
             Closed += delegate { timer.Stop(); systemTimer.Stop(); };
             if (!test) Activated += delegate { RefreshMaterial(); };
@@ -573,7 +573,7 @@ namespace AIUsages.Windows {
             if (!IsVisible) Show();
             WindowState = WindowState.Normal;
             Activate();
-            if (!test) PanelMotion.Open(sheet, chrome);
+            if (!test) OpenAnimated();
             if (DateTime.UtcNow - lastRead >= TimeSpan.FromMinutes(5)) {
                 var ignored = Reload();
             } else {
@@ -581,9 +581,14 @@ namespace AIUsages.Windows {
             }
         }
         public void CloseForExit() { exiting=true; Close(); }
+        private void OpenAnimated() {
+            if (sheet.IsGlass) PanelMotion.Open(sheet, chrome);
+            else PanelMotion.Reset(sheet);
+        }
         private void HideAnimated() {
             if (exiting || !IsVisible) return;
-            PanelMotion.Close(sheet, Hide, chrome);
+            if (sheet.IsGlass) PanelMotion.Close(sheet, Hide, chrome);
+            else { PanelMotion.Reset(sheet); Hide(); }
         }
         private void UpdateModeButton(Button button, bool selected) {
             button.Foreground = selected ? SelectedInk : Ink;
