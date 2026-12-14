@@ -50,7 +50,7 @@ import Testing
         let low = try #require(UsagePalette.healthIndicator(for: .low))
         let critical = try #require(UsagePalette.healthIndicator(for: .critical))
         #expect(low != critical)
-        #expect(GlassCard.cornerRadius == 18)
+        #expect(GlassCard.cornerRadius == GlassCorners.groupRadius)
     }
 
     // The bar and the number beside it change colour at the same two points.

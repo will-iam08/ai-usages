@@ -52,6 +52,22 @@ struct RenderedView {
         return rendered
     }
 
+    func opacity(x: Int, y: Int) -> UInt8 {
+        alpha[y * width + x]
+    }
+
+    var fourCornerOpacities: [UInt8] {
+        [opacity(x: 1, y: 1), opacity(x: width - 2, y: 1),
+         opacity(x: 1, y: height - 2), opacity(x: width - 2, y: height - 2)]
+    }
+
+    /// Opaqueness in the central region, beyond the rounded corners.
+    var centerIsOpaque: Bool {
+        let rows = (height / 3)..<(2 * height / 3)
+        let columns = (width / 3)..<(2 * width / 3)
+        return rows.allSatisfy { y in columns.allSatisfy { x in opacity(x: x, y: y) == 255 } }
+    }
+
     /// Pixels short of fully opaque.
     var translucentPixels: Int { inner { $0 < 255 } }
 

@@ -3,9 +3,9 @@ import Testing
 
 @testable import AIUsage
 
-/// In Solid the panel paints every pixel itself: no glass, and nothing left to
-/// the desktop behind it. Offscreen, glass
-/// draws nothing, so a pixel that is not opaque is one the panel did not paint.
+/// In the opaque accessibility fallback the panel paints its own rounded
+/// backing. Offscreen rendering cannot draw native glass; only the content
+/// mask and the opaque fallback are asserted pixel by pixel.
 @MainActor
 @Suite("Glass and reduced transparency")
 struct SolidStyleTests {
@@ -79,7 +79,8 @@ struct SolidStyleTests {
             RenderedView.of(dashboard(await store(), level: .frosted, reduceTransparency: true))
         )
 
-        #expect(rendered.translucentPixels == 0)
+        #expect(rendered.centerIsOpaque)
+        #expect(rendered.fourCornerOpacities == [0, 0, 0, 0])
     }
 
     @Test func theLiquidDashboardStillLetsTheGlassShowThrough() async throws {
@@ -95,7 +96,8 @@ struct SolidStyleTests {
             RenderedView.of(settings(await store(), level: .frosted, reduceTransparency: true))
         )
 
-        #expect(rendered.translucentPixels == 0)
+        #expect(rendered.centerIsOpaque)
+        #expect(rendered.fourCornerOpacities == [0, 0, 0, 0])
     }
 
     @Test func theLiquidSettingsStillLetTheGlassShowThrough() async throws {
@@ -129,11 +131,13 @@ struct SolidStyleTests {
     @Test func aSolidPanelBackgroundIsOpaqueAndLiquidHasNoPaintedWash() throws {
         func rendered(solid: Bool) throws -> RenderedView {
             try #require(RenderedView.of(
-                Color.clear.frame(width: 80, height: 40).panelBackground(solid: solid)
+                Color.clear.frame(width: 160, height: 110).panelBackground(solid: solid)
             ))
         }
 
-        #expect(try rendered(solid: true).translucentPixels == 0)
+        let solid = try rendered(solid: true)
+        #expect(solid.centerIsOpaque)
+        #expect(solid.fourCornerOpacities == [0, 0, 0, 0])
         let liquid = try rendered(solid: false)
         #expect(liquid.paintedPixels == 0)
         #expect(liquid.opaquePixels == 0)
@@ -148,6 +152,16 @@ struct SolidStyleTests {
         #expect(try render(true).translucentPixels == 0)
         #expect(try render(false).opaquePixels == 0)
         #expect(try render(false).paintedPixels > 0)
+    }
+
+    @Test func sentinelContentCannotPaintOutsideTheSharedPanelOutline() throws {
+        // Test the pre-glass content mask directly; ImageRenderer may discard
+        // the entire native effect subtree instead of compositing it.
+        let render = try #require(RenderedView.of(
+            Color.red.frame(width: 160, height: 110).clippedToGlassPanel()
+        ))
+        #expect(render.centerIsOpaque)
+        #expect(render.fourCornerOpacities == [0, 0, 0, 0])
     }
 
     @Test func everyGlassLevelKeepsBothViewsTranslucent() async throws {

@@ -54,7 +54,7 @@ extension ProviderState {
 /// Provider groups sit on one shared glass pane. Light surface fills preserve
 /// hierarchy without stacking a second thick sheet over the entire card.
 struct GlassCard: ViewModifier {
-    static let cornerRadius: CGFloat = 18
+    static let cornerRadius: CGFloat = 22
 
     let health: UsageHealth
     let solidFallback: Bool
@@ -117,6 +117,15 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
+enum GlassCorners {
+    static let panelRadius: CGFloat = 36
+    static let groupRadius: CGFloat = 22
+
+    static var panel: RoundedRectangle {
+        RoundedRectangle(cornerRadius: panelRadius, style: .continuous)
+    }
+}
+
 extension View {
     func glassSurface<S: InsettableShape>(
         _ shape: S,
@@ -144,14 +153,23 @@ extension View {
         }
     }
 
+    /// Geometry is shared by the material and its content. Deliberately clip
+    /// before the material so the renderer can still draw its rim and shadow.
+    func clippedToGlassPanel() -> some View {
+        clipShape(GlassCorners.panel)
+    }
+
     /// Solid paints its own backing. In Liquid there is no color wash or
     /// popover material between the system glass and the window behind us.
     @ViewBuilder
     func panelBackground(solid: Bool, level: LiquidGlassLevel = .clear) -> some View {
+        let outline = GlassCorners.panel
         if solid {
-            background(UsagePalette.solidPanel)
+            self.background(UsagePalette.solidPanel, in: outline)
+                .clippedToGlassPanel()
         } else {
-            self.glassEffect(level.material, in: .rect(cornerRadius: 24))
+            self.clippedToGlassPanel()
+                .glassEffect(level.material, in: outline)
         }
     }
 

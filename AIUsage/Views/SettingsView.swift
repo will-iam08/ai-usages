@@ -75,7 +75,7 @@ struct SettingsView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .glassGroup(
-                RoundedRectangle(cornerRadius: 14, style: .continuous),
+                RoundedRectangle(cornerRadius: GlassCorners.groupRadius, style: .continuous),
                 solid: solid
             )
         }
@@ -331,7 +331,7 @@ struct SettingsView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassGroup(
-                RoundedRectangle(cornerRadius: 14, style: .continuous),
+                RoundedRectangle(cornerRadius: GlassCorners.groupRadius, style: .continuous),
                 solid: solid
             )
         }
