@@ -603,8 +603,22 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         }
     }
 
+    private func animateStatusItemFeedback() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let button = statusItem?.button else { return }
+        button.wantsLayer = true
+        // Accent the click without shifting or scaling the notch-constrained item.
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 0.70
+        pulse.toValue = 1.0
+        pulse.duration = 0.17
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        button.layer?.add(pulse, forKey: "statusItemControlFeedback")
+    }
+
     @objc
     private func togglePanel(_ sender: Any?) {
+        animateStatusItemFeedback()
         if panel?.isVisible == true {
             dismissPanel()
         } else {

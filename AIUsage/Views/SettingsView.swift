@@ -227,6 +227,7 @@ struct SettingsView: View {
                         .pickerStyle(.segmented)
                         .labelsHidden()
                         .frame(width: 130)
+                        .nativeControlFeedback(preferences.usageDisplayMode)
 
                         // Grid measures cells against a narrower width than
                         // they get, which would squeeze this label away.
@@ -243,6 +244,7 @@ struct SettingsView: View {
                         }
                         .labelsHidden()
                         .frame(width: 180, alignment: .leading)
+                        .nativeControlFeedback(preferences.refreshInterval)
                     }
                 }
 
@@ -267,6 +269,7 @@ struct SettingsView: View {
                                 .help("Adjust how much of the window behind the panel shows through.")
                                 .disabled(reduceTransparency)
                                 .frame(width: 186)
+                                .nativeControlFeedback(preferences.liquidGlassLevel, motion: .slider)
                             Text(preferences.liquidGlassLevel.title)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
@@ -300,6 +303,7 @@ struct SettingsView: View {
                         )
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .nativeControlFeedback(launchAtLogin.isEnabled)
 
                         if launchAtLogin.requiresApproval {
                             Text("Approval needed in System Settings")
@@ -325,6 +329,7 @@ struct SettingsView: View {
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .fixedSize()
+                        .nativeControlFeedback(preferences.isUsageSharingEnabled)
                         .help("Saves your limits to a file that terminals and widgets can read. It never holds a sign-in token.")
 
                         sharingDetail
@@ -479,6 +484,7 @@ private struct ProviderSettingsRow: View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .frame(width: 44)
+            .nativeControlFeedback(isTracking)
             .accessibilityLabel("Track \(descriptor.displayName)")
 
             HStack(spacing: 8) {
@@ -493,6 +499,7 @@ private struct ProviderSettingsRow: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .frame(width: 44)
+                .nativeControlFeedback(isVisible)
                 .disabled(!isTracking || (!isVisible && !canEnableMenuBar))
                 .help(
                     isVisible
@@ -537,6 +544,7 @@ private struct ProviderSettingsRow: View {
                 .onEnded { _ in dragEnded() }
             )
             .pointerStyle(isDragging ? .grabActive : .grabIdle)
+            .nativeControlFeedback(isDragging, motion: .slider)
             .help("Drag to reorder \(descriptor.displayName)")
             .accessibilityLabel("Reorder \(descriptor.displayName)")
             .accessibilityAction(named: "Move Up") { move(-1) }
@@ -566,6 +574,7 @@ private struct ProviderSettingsRow: View {
                     .font(.caption)
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
+                    .nativeControlFeedback(selectedMetrics.contains(item.metric))
                     .disabled(!isTracking || !isVisible)
                     .help(
                         enabledMetricHelp(

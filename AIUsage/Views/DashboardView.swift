@@ -233,6 +233,7 @@ struct DashboardContentView: View {
             .labelsHidden()
             .controlSize(.small)
             .frame(width: 112)
+            .nativeControlFeedback(usageDisplayMode)
             .accessibilityLabel("Usage numbers")
             .accessibilityHint("Choose whether percentages show usage left or used")
         }
