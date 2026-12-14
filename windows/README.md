@@ -2,19 +2,31 @@
 
 A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. The dashboard follows the Windows app theme, opting for a system-color fallback with Windows Contrast themes. It uses a Liquid Glass-inspired material drawn inside the app and respects the Windows animation setting. It does not apply desktop refraction or use the native Apple material. The macOS Tools panel and additional providers are not included.
 
-## Use the portable build
+## Install on Windows
 
-1. Download **AI-Usages-Windows-x64.zip** from the Windows release and extract all files into a folder you plan to keep.
-2. Open **AI Usages.exe**. Closing the dashboard hides it by the clock, possibly behind the notification-area overflow arrow. Right-click its icon to open it or quit. No administrator install or automatic startup is needed.
-3. Codex reads quota from the installed Windows Codex CLI via its app-server. Use a ChatGPT sign-in with plan limits. The app does not start a Codex conversation or make an inference call.
-4. For Claude Code, click **Connect Claude Code**. Copy and merge the displayed statusLine entry into the user settings. If you already have a custom status line, don't overwrite it unless you want to replace it. Launch Claude Code normally and wait for it to report plan limits during regular use. The bridge saves only the 5-hour/7-day percentages, reset times and observation time. It does not read login tokens or Claude conversation files. Old observations expire after a day; a passed reset is shown as waiting for an update.
+1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.4). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
+2. Right-click the ZIP, choose **Extract All**, and keep the extracted folder somewhere permanent. For a per-user install, you can use **%LOCALAPPDATA%\Programs\AI Usages Windows**. Keep **AI Usages.exe** and **ClaudeQuotaBridge.exe** together. Do not run the app from inside the ZIP.
+3. Open **AI Usages.exe**. To find it again quickly, create a shortcut to the executable. Press **Win+R**, enter **shell:programs**, then place the shortcut in that folder. Search **AI Usages** in Start.
+4. Closing the dashboard hides it in the notification area next to the clock, sometimes behind the **^** overflow arrow. Click the tray icon to reopen it. Right-click it and select **Quit** to exit. No admin rights or automatic startup are required.
 
-5. **DeepSeek Harness** appears automatically when the app finds a supported saved session checkpoint in the Windows Harness home (custom DSH_HOME is supported). It shows the latest usable saved session's token totals and last-prompt context when available, with the checkpoint time. This is neither live streaming usage, account balance, nor a quota. Other provider models used inside Harness may contribute to the session totals. No API key or Harness plugin is required. The app reads only numerical fields from the local checkpoint and never opens chat logs or credential files.
+The Windows preview is unsigned, so SmartScreen may warn. Download only from the project’s GitHub release and verify the checksum if unsure. Do not turn off Windows security settings.
 
-This preview is not Authenticode signed; Windows SmartScreen may warn about the download. The release includes a SHA-256 checksum. Keep the bridge executable alongside the app. No account information is sent to an AI Usages server.
+## Connect usage sources
+
+| Source | Setup | What to expect |
+| --- | --- | --- |
+| **Codex** | Install the Windows Codex CLI and sign in with ChatGPT. Click **Refresh**. | Plan quota and reset times, if reported by the account. AI Usages reads from the local CLI app-server without starting an inference request. |
+| **Claude Code** | Click **Connect Claude Code**. Copy the generated entry and merge just the statusLine key into **%USERPROFILE%\.claude\settings.json**. Open Claude Code normally so it can produce a fresh status line. | The bridge stores only percentages, reset times, and the observation time on this PC. Observations expire after a day. After a reset, the app waits for a new reading. |
+| **DeepSeek Harness** | Use Harness normally and click **Refresh** after it saves a compatible checkpoint. A custom DSH_HOME is supported. | The latest compatible saved session’s token counts and checkpoint time. This is not a live quota, balance, or streaming counter. No API key is needed. |
+
+**Already use a custom Claude status line?** Claude Code uses one statusLine entry. Leave yours in place unless you want to replace it or deliberately combine the two commands. Do not paste the example over the whole settings file. If you move the app folder, copy a fresh entry so it points to the new bridge path.
 
 - [Codex app-server protocol](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)
 - [Claude Code status-line setup](https://code.claude.com/docs/en/statusline)
+
+## Update or remove
+
+To update, quit from the tray, extract the new ZIP, and replace the app files together. Using the same folder keeps your shortcut and Claude bridge path working. To remove it, quit and delete only the extracted app folder and its shortcut. If you configured Claude for AI Usages, remove that statusLine entry or restore your earlier one; leave your other Claude settings untouched.
 
 ## Dashboard controls
 

@@ -69,7 +69,7 @@ The glass-inspired dashboard has translucent-looking cards and animated controls
 | **Claude Code** | Choose **Connect Claude Code** for the optional status line setup. Once Claude reports usage, the dashboard shows five-hour and weekly limits. |
 | **DeepSeek Harness** | See input, output, and cache tokens from the latest saved session, plus the last prompt’s context when available. These counts aren’t a quota or a balance. |
 
-The Windows preview is unsigned. SmartScreen may show a warning. [Setup and troubleshooting](windows/README.md) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.4)
+The Windows preview is unsigned. SmartScreen may show a warning. [Install and connect providers](windows/README.md#install-on-windows) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.4)
 
 ## Fork notes
 
