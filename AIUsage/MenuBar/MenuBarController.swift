@@ -399,11 +399,11 @@ enum MenuBarPanelPlacement {
     static func frame(size: CGSize, visibleFrame: CGRect, anchor: CGRect?) -> CGRect {
         let width = min(max(1, size.width), max(1, visibleFrame.width - 2 * screenInset))
         let height = min(max(1, size.height), availableHeight(in: visibleFrame, anchor: anchor))
-        let minimumX = visibleFrame.minX + screenInset
-        let maximumX = max(minimumX, visibleFrame.maxX - screenInset - width)
-        let proposedX = anchor.map { $0.midX - width / 2 } ?? maximumX
+        // Keep every route at the screen's right edge. The status item
+        // still supplies the display and vertical clearance, not the x position.
+        let rightAlignedX = max(visibleFrame.minX + screenInset, visibleFrame.maxX - screenInset - width)
         return CGRect(
-            x: min(max(proposedX, minimumX), maximumX),
+            x: rightAlignedX,
             y: top(in: visibleFrame, anchor: anchor) - height,
             width: width,
             height: height

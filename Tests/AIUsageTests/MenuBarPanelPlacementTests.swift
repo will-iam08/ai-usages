@@ -7,12 +7,13 @@ import Testing
 struct MenuBarPanelPlacementTests {
     private let visible = CGRect(x: 0, y: 60, width: 1470, height: 860)
 
-    @Test func dashboardHangsBelowItsStatusItem() {
+    @Test func dashboardStaysOnRightEvenWhenStatusItemIsFartherLeft() {
         let anchor = CGRect(x: 1100, y: 924, width: 80, height: 30)
         let frame = MenuBarPanelPlacement.frame(
             size: CGSize(width: 392, height: 510), visibleFrame: visible, anchor: anchor
         )
-        #expect(frame.midX == anchor.midX)
+        #expect(frame.maxX == visible.maxX - 8)
+        #expect(frame.midX != anchor.midX)
         #expect(frame.maxY == visible.maxY - 8)
         #expect(frame.width == 392)
     }
@@ -45,8 +46,30 @@ struct MenuBarPanelPlacementTests {
         let frame = MenuBarPanelPlacement.frame(
             size: CGSize(width: 392, height: 488), visibleFrame: visible, anchor: anchor
         )
-        #expect(frame.minX == visible.minX + 8)
+        #expect(frame.maxX == visible.maxX - 8)
         #expect(frame.maxY == anchor.minY - 5)
         #expect(visible.contains(frame))
+    }
+    @Test func allRoutesShareTheirRightEdgeAndTop() {
+        let anchor = CGRect(x: 890, y: 924, width: 70, height: 30)
+        let routes: [MenuBarPanelRoute] = [.dashboard, .settings, .tools]
+        let frames = routes.map {
+            MenuBarPanelPlacement.frame(
+                size: CGSize(width: $0.width, height: 460), visibleFrame: visible, anchor: anchor
+            )
+        }
+        #expect(frames.allSatisfy { $0.maxX == visible.maxX - 8 && $0.maxY == visible.maxY - 8 })
+        #expect(frames[1].minX < frames[0].minX)
+    }
+
+    @Test func panelClampsToANarrowDisplayWithoutCrossingItsEdges() {
+        let small = CGRect(x: 1500, y: 0, width: 375, height: 600)
+        let frame = MenuBarPanelPlacement.frame(
+            size: CGSize(width: MenuBarPanelRoute.settings.width, height: 900),
+            visibleFrame: small, anchor: nil
+        )
+        #expect(frame.minX == small.minX + 8)
+        #expect(frame.maxX == small.maxX - 8)
+        #expect(frame.minY == small.minY + 8)
     }
 }
