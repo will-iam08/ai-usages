@@ -65,6 +65,9 @@ Builds with SwiftPM, packs `AI Usages.app` (menu bar only, signed ad hoc, not no
 
 On a Mac with a notch, macOS hides any menu bar item that does not fit. If AI Usages is missing from the bar, make room (hold Command and drag another icon out) or run `open "$HOME/Applications/AI Usages.app" --args --show-panel`.
 
+### Tools
+Settings → Tools compares fresh session, daily, and weekly readings you already track. Build cleanup preview accepts a project folder and reports only recognized build products or caches. It does not read chats or source files, remove files, or estimate how many tokens a provider will accept.
+
 ### Launch arguments
 
 | Argument | Effect |

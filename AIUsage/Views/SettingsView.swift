@@ -3,6 +3,7 @@ import SwiftUI
 
 enum SettingsDestination: Hashable {
     case general
+    case tools
     case provider(ProviderID)
 
     func validated(in providers: [ProviderID]) -> Self {
@@ -128,6 +129,9 @@ struct SettingsView: View {
                 destinationRow(.general, title: "General", icon: "gearshape") {
                     EmptyView()
                 }
+                destinationRow(.tools, title: "Tools", icon: "wrench.and.screwdriver") {
+                    EmptyView()
+                }
                 Text("Providers")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -248,6 +252,7 @@ struct SettingsView: View {
     @ViewBuilder private var detail: some View {
         switch destination {
         case .general: general
+        case .tools: UsageToolsView(store: store, preferences: preferences)
         case let .provider(id):
             ProviderDetail(
                 store: store, preferences: preferences, id: id
