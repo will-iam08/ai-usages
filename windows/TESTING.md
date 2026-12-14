@@ -81,3 +81,7 @@ To check an existing setup, run only the command for the [source you configured]
 ```
 
 For Claude Code, wait for a normal session to report usage, then click **Refresh**. Detection alone doesn't mean a quota was available.
+
+## Preview 7 icon checks
+
+The default build now also decodes all 16 icon sizes (16–256 pixels) and checks that both dashboards load their embedded window and tray icons. The release was checked separately with native Windows icon extraction: all 16 sizes kept transparent corners and the three mint bars, and both window types and the notification-area icon loaded the same artwork. The full 73,728-case regression and both startup checks passed again.
