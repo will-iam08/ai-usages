@@ -54,7 +54,7 @@ extension ProviderState {
 /// Provider groups sit on one shared glass pane. Light surface fills preserve
 /// hierarchy without stacking a second thick sheet over the entire card.
 struct GlassCard: ViewModifier {
-    static let cornerRadius: CGFloat = 22
+    static let cornerRadius: CGFloat = GlassCorners.groupRadius
 
     let health: UsageHealth
     let solidFallback: Bool
@@ -118,8 +118,8 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
 }
 
 enum GlassCorners {
-    static let panelRadius: CGFloat = 36
-    static let groupRadius: CGFloat = 22
+    static let panelRadius: CGFloat = 44
+    static let groupRadius: CGFloat = 25
 
     static var panel: RoundedRectangle {
         RoundedRectangle(cornerRadius: panelRadius, style: .continuous)
@@ -170,16 +170,72 @@ extension View {
         } else {
             self.clippedToGlassPanel()
                 .glassEffect(level.material, in: outline)
+                .overlay {
+                    outline.strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.34), .primary.opacity(0.13)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
         }
     }
 
-    /// A glass button, or a plain bordered one in Solid.
-    @ViewBuilder
     func glassButtonStyle(solid: Bool) -> some View {
-        if solid {
-            buttonStyle(.bordered)
-        } else {
-            buttonStyle(.glass)
+        buttonStyle(TactileButtonStyle(presentation: .pill(solid: solid)))
+    }
+}
+
+/// Shared hover and press feedback for buttons without adding a second hit target.
+struct TactileButtonStyle: ButtonStyle {
+    enum Presentation { case icon, link, pill(solid: Bool) }
+    var presentation: Presentation = .icon
+
+    func makeBody(configuration: Configuration) -> some View {
+        TactileButtonLabel(configuration: configuration, presentation: presentation)
+    }
+}
+
+private struct TactileButtonLabel: View {
+    let configuration: ButtonStyleConfiguration
+    let presentation: TactileButtonStyle.Presentation
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pressed: Bool { enabled && configuration.isPressed }
+    private var hoveringEnabled: Bool { enabled && hovering }
+
+    var body: some View {
+        styledLabel
+            .background {
+                Capsule().fill(.primary.opacity(pressed ? 0.14 : hoveringEnabled ? 0.07 : 0))
+            }
+            .scaleEffect(reduceMotion ? 1 : pressed ? 0.95 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: pressed ? 0.09 : 0.18), value: pressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hoveringEnabled)
+            .opacity(enabled ? 1 : 0.5)
+            .contentShape(Capsule())
+            .onHover { hovering = $0 }
+    }
+
+    @ViewBuilder private var styledLabel: some View {
+        switch presentation {
+        case .icon:
+            configuration.label
+        case .link:
+            configuration.label
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 3)
+        case let .pill(solid):
+            configuration.label
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .glassSurface(Capsule(), solid: solid, glass: .regular.interactive(),
+                              solidFill: UsagePalette.solidControl)
         }
     }
 }
@@ -206,41 +262,52 @@ struct GlassAccessibility: DynamicProperty {
 
 /// These are native materials, not an opacity slider over the finished view.
 enum LiquidGlassLevel: String, CaseIterable, Sendable {
-    case clear, balanced, frosted
+    case crystal, clear, light, balanced, soft, frosted, deepFrost
 
     static let defaultSelection: Self = .clear
+    static let sliderRange: ClosedRange<Double> = 0...6
 
     var title: String {
         switch self {
+        case .crystal: "Crystal"
         case .clear: "Clear"
+        case .light: "Light"
         case .balanced: "Balanced"
+        case .soft: "Soft"
         case .frosted: "Frosted"
+        case .deepFrost: "Deep Frost"
         }
     }
 
     var sliderPosition: Double {
-        switch self {
-        case .clear: 0
-        case .balanced: 1
-        case .frosted: 2
-        }
+        Double(Self.allCases.firstIndex(of: self) ?? 1)
     }
 
     init(sliderPosition: Double) {
-        switch sliderPosition {
-        case ..<0.5: self = .clear
-        case ..<1.5: self = .balanced
-        case 1.5...: self = .frosted
-        default: self = Self.defaultSelection
+        guard !sliderPosition.isNaN else { self = Self.defaultSelection; return }
+        let clamped = min(Self.sliderRange.upperBound, max(Self.sliderRange.lowerBound, sliderPosition))
+        self = Self.allCases[Int(clamped.rounded())]
+    }
+
+    enum BaseMaterial { case clear, regular }
+
+    var baseMaterial: BaseMaterial { sliderPosition < 3 ? .clear : .regular }
+
+    var tintStrength: Double {
+        switch self {
+        case .crystal: 0
+        case .clear: 0.08
+        case .light: 0.17
+        case .balanced: 0
+        case .soft: 0.14
+        case .frosted: 0.28
+        case .deepFrost: 0.46
         }
     }
 
     @MainActor
     var material: Glass {
-        switch self {
-        case .clear: .clear
-        case .balanced: .regular
-        case .frosted: .regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.22))
-        }
+        let base: Glass = baseMaterial == .clear ? .clear : .regular
+        return tintStrength == 0 ? base : base.tint(Color(nsColor: .windowBackgroundColor).opacity(tintStrength))
     }
 }

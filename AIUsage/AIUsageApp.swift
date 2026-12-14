@@ -27,6 +27,7 @@ struct AIUsageApp: App {
 final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
     let services: AppServices
     private var menuBarController: MenuBarController?
+    private var waitingForQuitFade = false
 
     override init() {
         services = AppServices(
@@ -42,6 +43,7 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
         _ sender: NSApplication,
         hasVisibleWindows flag: Bool
     ) -> Bool {
+        guard !waitingForQuitFade else { return false }
         menuBarController?.showDashboard()
         return true
     }
@@ -89,6 +91,17 @@ final class AIUsageAppDelegate: NSObject, NSApplicationDelegate {
                 menuBarController.showSettings()
             }
         }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if waitingForQuitFade { return .terminateLater }
+        guard let menuBarController, menuBarController.canAnimateQuit else { return .terminateNow }
+        waitingForQuitFade = true
+        menuBarController.animateQuit { [weak self, weak sender] in
+            self?.waitingForQuitFade = false
+            sender?.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -53,7 +53,7 @@ Builds with SwiftPM, packs `AI Usages.app` (menu bar only, signed ad hoc, not no
 
 ### What changed from upstream
 
-- One native Liquid Glass panel, with quiet provider groups and orange or red limit warnings. Use Settings → Liquid Glass to choose Clear, Balanced, or Frosted. macOS Reduce Transparency keeps the panel opaque and disables the slider.
+- One native Liquid Glass panel, with quiet provider groups and orange or red limit warnings. Use Settings → Liquid Glass to choose one of seven stops from Crystal to Deep Frost. macOS Reduce Transparency keeps the panel opaque and disables the slider.
 - Shows the tools it finds on this Mac (an app or command-line tool); track or hide others in Settings.
 - Read-only: no token refresh, no writes to any agent's credential store. An expired login shows "Open <tool> to refresh."
 - Refreshes every 5 minutes, and not at all in Low Power Mode, under thermal pressure, or while the display sleeps.

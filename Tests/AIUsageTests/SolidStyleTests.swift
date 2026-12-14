@@ -128,7 +128,7 @@ struct SolidStyleTests {
         #expect(rendered.translucentPixels > 0)
     }
 
-    @Test func aSolidPanelBackgroundIsOpaqueAndLiquidHasNoPaintedWash() throws {
+    @Test func anOpaquePanelPaintsTheCenterButLiquidHasOnlyTheDecorativeRim() throws {
         func rendered(solid: Bool) throws -> RenderedView {
             try #require(RenderedView.of(
                 Color.clear.frame(width: 160, height: 110).panelBackground(solid: solid)
@@ -139,7 +139,8 @@ struct SolidStyleTests {
         #expect(solid.centerIsOpaque)
         #expect(solid.fourCornerOpacities == [0, 0, 0, 0])
         let liquid = try rendered(solid: false)
-        #expect(liquid.paintedPixels == 0)
+        #expect(liquid.opacity(x: liquid.width / 2, y: liquid.height / 2) == 0)
+        #expect(liquid.fourCornerOpacities == [0, 0, 0, 0])
         #expect(liquid.opaquePixels == 0)
     }
 

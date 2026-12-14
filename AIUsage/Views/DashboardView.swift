@@ -108,7 +108,7 @@ struct DashboardPanel: View {
                 .accessibilityLabel("Settings")
                 .accessibilityHint("Shows settings in the menu bar panel")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
             .glassSurface(
                 Capsule(),
                 solid: solid,
@@ -175,7 +175,7 @@ struct DashboardContentView: View {
             header
             providerRows
         }
-        .padding(.top, 10)
+        .padding(.top, 13)
         .padding(.bottom, 6)
     }
 

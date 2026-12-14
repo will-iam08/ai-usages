@@ -17,18 +17,26 @@ struct GlassStyleTests {
         #expect(AppPreferences(defaults: freshDefaults()).liquidGlassLevel == .clear)
     }
 
-    @Test func allThreePositionsRoundTrip() {
-        #expect(LiquidGlassLevel.allCases.map(\.title) == ["Clear", "Balanced", "Frosted"])
+    @Test func allSevenPositionsRoundTrip() {
+        #expect(LiquidGlassLevel.allCases.map(\.title) == ["Crystal", "Clear", "Light", "Balanced", "Soft", "Frosted", "Deep Frost"])
         for level in LiquidGlassLevel.allCases {
             #expect(LiquidGlassLevel(sliderPosition: level.sliderPosition) == level)
         }
-        #expect(LiquidGlassLevel(sliderPosition: 1.1) == .balanced)
-        #expect(LiquidGlassLevel(sliderPosition: -1) == .clear)
-        #expect(LiquidGlassLevel(sliderPosition: 3) == .frosted)
+        #expect(LiquidGlassLevel(sliderPosition: 3.1) == .balanced)
+        #expect(LiquidGlassLevel(sliderPosition: -1) == .crystal)
+        #expect(LiquidGlassLevel(sliderPosition: 9) == .deepFrost)
         #expect(LiquidGlassLevel(sliderPosition: .nan) == .clear)
     }
 
-    @Test func allThreeChoicesSurviveRelaunch() {
+    @Test func crystalAndDeepFrostUseDifferentNativeMaterialsAndTint() {
+        #expect(LiquidGlassLevel.crystal.baseMaterial == .clear)
+        #expect(LiquidGlassLevel.deepFrost.baseMaterial == .regular)
+        #expect(LiquidGlassLevel.crystal.tintStrength == 0)
+        #expect(LiquidGlassLevel.deepFrost.tintStrength > LiquidGlassLevel.frosted.tintStrength)
+        #expect(LiquidGlassLevel.allCases.map(\.sliderPosition) == (0...6).map(Double.init))
+    }
+
+    @Test func allSevenChoicesSurviveRelaunch() {
         let defaults = freshDefaults()
         let preferences = AppPreferences(defaults: defaults)
         for level in LiquidGlassLevel.allCases {

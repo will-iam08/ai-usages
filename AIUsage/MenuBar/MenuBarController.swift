@@ -418,17 +418,30 @@ enum MenuBarPanelPlacement {
     }
 }
 
+enum GlassPanelMotion {
+    static let openingDuration: TimeInterval = 0.25
+    static let closingDuration: TimeInterval = 0.18
+    static let routeDuration: TimeInterval = 0.17
+    static let openingLift: CGFloat = 6
+    static let closingLift: CGFloat = 4
+
+    static func shouldAnimate(requested: Bool, reduceMotion: Bool) -> Bool {
+        requested && !reduceMotion
+    }
+}
+
 @MainActor
 final class UsageGlassPanel: NSPanel {
     var onDismiss: (() -> Void)?
-
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // The SwiftUI glass supplies its own depth. AppKit's cached
+        // window shadow can still draw a rectangular rim around that glass.
+        hasShadow = false
         level = .statusBar
         collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         isExcludedFromWindowsMenu = true
@@ -437,17 +450,61 @@ final class UsageGlassPanel: NSPanel {
     }
 
     func present(animate: Bool, isOpening: Bool = false) {
-        let usesMotion = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        // A small one-shot fade: no resize animation or running effects while closed.
-        alphaValue = usesMotion ? (isOpening ? 0.86 : 0.94) : 1
-        makeKeyAndOrderFront(nil)
-        if usesMotion {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.16
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                animator().alphaValue = 1
-            }
+        let usesMotion = GlassPanelMotion.shouldAnimate(
+            requested: animate, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
+        if !usesMotion {
+            alphaValue = 1
+            makeKeyAndOrderFront(nil)
+            return
         }
+        let curve = CAMediaTimingFunction(controlPoints: 0.18, 0.84, 0.36, 1.0)
+        let duration = isOpening ? GlassPanelMotion.openingDuration : GlassPanelMotion.routeDuration
+        alphaValue = isOpening ? 0.32 : 0.86
+        if isOpening {
+            animateContentLift(from: GlassPanelMotion.openingLift, to: 0, duration: duration, curve: curve)
+        }
+        makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = curve
+            animator().alphaValue = 1
+        }
+    }
+
+    func animateOut(_ done: @escaping @MainActor @Sendable () -> Void) {
+        ignoresMouseEvents = true
+        guard GlassPanelMotion.shouldAnimate(requested: isVisible,
+                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) else {
+            done()
+            return
+        }
+        let curve = CAMediaTimingFunction(controlPoints: 0.35, 0, 0.7, 1)
+        let duration = GlassPanelMotion.closingDuration
+        animateContentLift(from: 0, to: GlassPanelMotion.closingLift, duration: duration, curve: curve)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = curve
+            animator().alphaValue = 0
+        } completionHandler: {
+            DispatchQueue.main.async { done() }
+        }
+    }
+
+    private func animateContentLift(
+        from: CGFloat, to: CGFloat, duration: TimeInterval, curve: CAMediaTimingFunction
+    ) {
+        // Keep the real window frame fixed so page changes and data updates
+        // can resize normally while the decorative translation is playing.
+        guard let contentView, let layer = contentView.layer else { return }
+        let direction: CGFloat = layer.isGeometryFlipped ? -1 : 1
+        let lift = CABasicAnimation(keyPath: "transform.translation.y")
+        lift.fromValue = from * direction
+        lift.toValue = to * direction
+        lift.duration = duration
+        lift.timingFunction = curve
+        lift.isAdditive = true
+        layer.add(lift, forKey: "glass-panel-lift")
     }
 
     override var canBecomeKey: Bool { true }
@@ -455,7 +512,7 @@ final class UsageGlassPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { onDismiss?() }
 
     override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == "\\u{1b}" {
+        if event.keyCode == 53 {
             cancelOperation(nil)
         } else {
             super.keyDown(with: event)
@@ -485,6 +542,9 @@ final class MenuBarController: NSObject, NSWindowDelegate {
 
     private var statusItem: NSStatusItem?
     private var panel: UsageGlassPanel?
+    private var closingPanel: UsageGlassPanel?
+    private var closingCompletion: (@MainActor @Sendable () -> Void)?
+    private var isQuitting = false
     private var panelHost: PanelHostingController?
     private var panelRoute: MenuBarPanelRoute = .dashboard
     private var isStarted = false
@@ -534,7 +594,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         guard isStarted else { return }
         isStarted = false
         store.stop()
-        dismissPanel()
+        dismissPanel(animated: false)
+        finishClosingPanel()
 
         if let statusItem {
             statusBar.removeStatusItem(statusItem)
@@ -562,7 +623,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     }
 
     private func showPanel(route: MenuBarPanelRoute) {
-        guard isStarted, placement != nil else { return }
+        guard isStarted, !isQuitting, placement != nil else { return }
+        finishClosingPanel()
         if let panel, panel.isVisible {
             let changesPage = panelRoute != route
             if changesPage { installContent(for: route, in: panel) }
@@ -602,6 +664,12 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         panelRoute = route
         let host = PanelHostingController(rootView: rootView)
         host.sizingOptions = [.preferredContentSize]
+        // The glass renderer can paint faint pixels beyond its SwiftUI clip.
+        // Mask the complete hosting layer, not just the view under the glass.
+        host.view.wantsLayer = true
+        host.view.layer?.cornerCurve = .continuous
+        host.view.layer?.cornerRadius = GlassCorners.panelRadius
+        host.view.layer?.masksToBounds = true
         panelHost?.onSizeChange = nil
         panelHost = host
         panel.contentViewController = host
@@ -637,7 +705,8 @@ final class MenuBarController: NSObject, NSWindowDelegate {
     }
 
     private func updatePanelFrame() {
-        guard !isLayingOut, let panel, let host = panelHost, let (screen, anchor) = placement else { return }
+        guard !isLayingOut, let panel, let host = panelHost,
+              let (screen, anchor) = placement else { return }
         isLayingOut = true
         defer { isLayingOut = false }
         let proposed = NSSize(width: panelRoute.width,
@@ -672,13 +741,54 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         releasePanel()
     }
 
-    private func dismissPanel() {
-        let closing = panel
-        releasePanel()
-        closing?.close()
+    var canAnimateQuit: Bool {
+        GlassPanelMotion.shouldAnimate(
+            requested: panel?.isVisible == true || closingPanel?.isVisible == true,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
     }
 
-    private func releasePanel() {
+    func animateQuit(completion: @escaping @MainActor @Sendable () -> Void) {
+        isQuitting = true
+        dismissPanel(completion: completion)
+    }
+
+    private func dismissPanel(
+        animated: Bool = true, completion: (@MainActor @Sendable () -> Void)? = nil
+    ) {
+        guard let closing = panel else {
+            if closingPanel != nil, let completion {
+                closingCompletion = completion
+            } else {
+                completion?()
+            }
+            return
+        }
+        finishClosingPanel()
+        releasePanel(keepContent: animated)
+        closingPanel = closing
+        closingCompletion = completion
+        if animated {
+            closing.animateOut { [weak self, weak closing] in
+                guard let self, let closing, self.closingPanel === closing else { return }
+                self.finishClosingPanel()
+            }
+        } else {
+            finishClosingPanel()
+        }
+    }
+
+    private func finishClosingPanel() {
+        let closing = closingPanel
+        let completion = closingCompletion
+        closingPanel = nil
+        closingCompletion = nil
+        closing?.contentViewController = nil
+        closing?.close()
+        completion?()
+    }
+
+    private func releasePanel(keepContent: Bool = false) {
         if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
         if let lostFocusObserver { NotificationCenter.default.removeObserver(lostFocusObserver) }
         outsideClickMonitor = nil
@@ -686,7 +796,7 @@ final class MenuBarController: NSObject, NSWindowDelegate {
         panelHost?.onSizeChange = nil
         panel?.delegate = nil
         panel?.onDismiss = nil
-        panel?.contentViewController = nil
+        if !keepContent { panel?.contentViewController = nil }
         panelHost = nil
         panel = nil
         panelRoute = .dashboard

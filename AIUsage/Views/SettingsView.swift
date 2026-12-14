@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var rowFrames: [ProviderID: CGRect] = [:]
     @State private var draggingProvider: ProviderID?
 
+    @Environment(\.openURL) private var openURL
     @GlassAccessibility private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -256,18 +257,20 @@ struct SettingsView: View {
                                     get: { preferences.liquidGlassLevel.sliderPosition },
                                     set: { preferences.liquidGlassLevel = LiquidGlassLevel(sliderPosition: $0) }
                                 ),
-                                in: 0...2,
-                                step: 1
-                            ) { Text("Liquid Glass opacity") }
+                                in: LiquidGlassLevel.sliderRange,
+                                step: 1,
+                                label: { Text("Liquid Glass opacity") },
+                                tick: { SliderTick($0) }
+                            )
                                 .labelsHidden()
                                 .accessibilityValue(preferences.liquidGlassLevel.title)
                                 .help("Adjust how much of the window behind the panel shows through.")
                                 .disabled(reduceTransparency)
-                                .frame(width: 160)
+                                .frame(width: 186)
                             Text(preferences.liquidGlassLevel.title)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 60, alignment: .leading)
+                                .frame(width: 72, alignment: .leading)
                                 .contentTransition(reduceMotion ? .identity : .opacity)
                                 .animation(
                                     reduceMotion ? nil : .easeOut(duration: 0.16),
@@ -352,11 +355,11 @@ struct SettingsView: View {
                     Button("Show File") {
                         Self.reveal(sharing.fileURL)
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(TactileButtonStyle(presentation: .link))
                     .help(sharing.fileURL.path)
                 }
 
-                Link("Learn More", destination: AppLinks.sharingGuide)
+                actionLink("Learn More", to: AppLinks.sharingGuide)
             }
             .font(.caption)
             .fixedSize()
@@ -374,15 +377,22 @@ struct SettingsView: View {
         }
     }
 
+    private func actionLink(_ title: String, to url: URL) -> some View {
+        Button(title) { openURL(url) }
+            .buttonStyle(TactileButtonStyle(presentation: .link))
+            .accessibilityAddTraits(.isLink)
+    }
+
     private var footer: some View {
         HStack(spacing: 12) {
-            Link("Star on GitHub", destination: AppLinks.repository)
+            actionLink("Star on GitHub", to: AppLinks.repository)
 
             Spacer()
 
             Button("Quit \(AIUsageBrand.name)") {
                 NSApplication.shared.terminate(nil)
             }
+            .glassButtonStyle(solid: solid)
         }
         .controlSize(.small)
         .padding(.top, 2)
