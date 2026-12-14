@@ -3,12 +3,48 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
 namespace AIUsages.Windows {
+    // Read the shell's large and small frames from the executable itself. No loose
+    // icon files or duplicate managed resources are needed in the portable ZIP.
+    internal static class AppIcons {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string file, int index, out IntPtr large, out IntPtr small, uint count);
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
+
+        internal static readonly Icon Window;
+        internal static readonly Icon Tray;
+
+        static AppIcons() {
+            IntPtr large, small;
+            ExtractIconEx(typeof(AppIcons).Assembly.Location, 0, out large, out small, 1);
+            Window = Take(large);
+            Tray = Take(small);
+        }
+
+        private static Icon Take(IntPtr handle) {
+            if (handle == IntPtr.Zero) return SystemIcons.Application;
+            try { return (Icon)Icon.FromHandle(handle).Clone(); }
+            finally { DestroyIcon(handle); }
+        }
+
+        internal static NotifyIcon NewTray(ContextMenuStrip menu, bool visible) {
+            return new NotifyIcon { Icon = Tray, Text = "AI Usages", ContextMenuStrip = menu, Visible = visible };
+        }
+
+        internal static void VerifySmoke() {
+            if (Window == SystemIcons.Application || Tray == SystemIcons.Application ||
+                Window.Size != SystemInformation.IconSize || Tray.Size != SystemInformation.SmallIconSize)
+                throw new Exception("Missing app icon or incorrect Windows icon dimensions");
+        }
+    }
+
     internal static class Program {
         [STAThread]
         internal static void Run(string[] args) {
@@ -82,7 +118,7 @@ namespace AIUsages.Windows {
             highContrast = SystemInformation.HighContrast;
             glassLevel = smoke ? GlassLevel.Balanced : Glass.ReadLevel();
             Text = "AI Usages";
-            Icon = SystemIcons.Application;
+            Icon = AppIcons.Window;
             AutoScaleMode = AutoScaleMode.None;
             using (var display = Graphics.FromHwnd(IntPtr.Zero)) uiScale = display.DpiX / 96f;
             ClientSize = new Size(D(476), D(614));
@@ -157,7 +193,7 @@ namespace AIUsages.Windows {
             trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Open AI Usages", null, delegate { Reveal(); });
             trayMenu.Items.Add("Quit", null, delegate { quitting = true; Close(); });
-            tray = new NotifyIcon { Icon = Icon, Text = "AI Usages", ContextMenuStrip = trayMenu, Visible = !test };
+            tray = AppIcons.NewTray(trayMenu, !test);
             tray.MouseClick += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) Reveal(); };
             timer = new Timer { Interval = 15000 };
             timer.Tick += async delegate {
@@ -353,7 +389,7 @@ namespace AIUsages.Windows {
             }
             string snippet = "{\r\n  \"statusLine\": " +
                 Data.Encode(new { type = "command", command = "\"" + exe.Replace('\\', '/') + "\"" }) + "\r\n}";
-            using (var help = new Form { Text = "Connect Claude Code", StartPosition = FormStartPosition.CenterParent,
+            using (var help = new Form { Text = "Connect Claude Code", Icon = Icon, StartPosition = FormStartPosition.CenterParent,
                 Width = D(570), Height = D(325), MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = Font }) {
                 var message = new Label { Text = "Merge this statusLine entry into ~/.claude/settings.json. Do not replace other settings or an existing custom status line without checking it. Open Claude Code normally; after it reports quota, the app will pick it up. The bridge stores only percentages and reset times on this PC.",
                     Dock = DockStyle.Top, Height = D(100), Padding = new Padding(D(12)) };
@@ -374,6 +410,8 @@ namespace AIUsages.Windows {
             used.PerformClick(); Application.DoEvents();
             if (!codex.Text.Contains("35% used") || !claude.Text.Contains("20% used")) throw new Exception("Used view");
             if (!harness.Text.Contains("100 tokens") || harness.Text.Contains("% used")) throw new Exception("Harness is not a quota");
+            AppIcons.VerifySmoke();
+            if (Icon != AppIcons.Window || tray.Icon != AppIcons.Tray) throw new Exception("Window and tray icons");
             if (trayMenu.Items.Count != 2) throw new Exception("Tray actions");
             if (left.Bounds.IntersectsWith(used.Bounds) || !left.TabStop || !used.TabStop ||
                 used.AccessibleDescription != "Selected") throw new Exception("Glass mode selector");

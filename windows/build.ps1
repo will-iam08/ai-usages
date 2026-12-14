@@ -9,7 +9,8 @@ $wpf = Join-Path $framework 'WPF'
 $wpfRefs = @("/r:$wpf\WindowsBase.dll","/r:$wpf\PresentationCore.dll","/r:$wpf\PresentationFramework.dll","/r:$framework\System.Xaml.dll")
 Push-Location $PSScriptRoot
 try {
-    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe /win32manifest:AIUsages.manifest /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs
+    & "$PSScriptRoot\PackIcon.ps1" "$out\AIUsages.ico"
+    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe /win32manifest:AIUsages.manifest "/win32icon:$out\AIUsages.ico" /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:exe "/out:$out\ClaudeQuotaBridge.exe" /r:System.Web.Extensions.dll Quota.cs ClaudeBridge.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -39,5 +40,5 @@ try {
     if ($classic.ExitCode) { exit $classic.ExitCode }
     $smoke = Start-Process -FilePath "$out\AI Usages.exe" -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
     if ($smoke.ExitCode) { exit $smoke.ExitCode }
-    Write-Output 'PASS: floating translucent dashboard and classic Windows regressions.'
+    Write-Output 'PASS: floating translucent dashboard and classic Windows regressions, including embedded window and tray icons.'
 } finally { Pop-Location }

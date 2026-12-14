@@ -45,8 +45,7 @@ namespace AIUsages.Windows {
                     tray = new Win.ContextMenuStrip();
                     tray.Items.Add("Open AI Usages", null, delegate { panel.Reveal(); });
                     tray.Items.Add("Quit", null, delegate { panel.CloseForExit(); app.Shutdown(); });
-                    icon = new Win.NotifyIcon { Icon = System.Drawing.SystemIcons.Application,
-                        Text = "AI Usages", ContextMenuStrip = tray, Visible = true };
+                    icon = AppIcons.NewTray(tray, true);
                     icon.MouseClick += delegate(object sender, Win.MouseEventArgs e) {
                         if (e.Button == Win.MouseButtons.Left) panel.Reveal();
                     };
@@ -95,6 +94,8 @@ namespace AIUsages.Windows {
             contrast = SystemParameters.HighContrast;
             level = test ? GlassLevel.Balanced : Glass.ReadLevel();
             Title = "AI Usages";
+            Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                AppIcons.Window.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -505,6 +506,8 @@ namespace AIUsages.Windows {
             }
         }
         internal void VerifySmoke() {
+            AppIcons.VerifySmoke();
+            if (Icon == null) throw new Exception("Missing dashboard icon");
             codex.Add(new Quota {Name="Session",Used=35,Reset=Quota.Now()+400});
             agy.Add(new Quota {Name="Gemini 5h",Used=20,Reset=0});
             harness=new HarnessUsage {Input=90, Output=5,Cached=4,Written=1,Prompt=20,Capacity=50,UpdatedUtc=DateTime.UtcNow};
