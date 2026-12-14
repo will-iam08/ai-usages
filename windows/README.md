@@ -1,0 +1,19 @@
+# AI Usages for Windows
+
+A native Windows notification-area app for Codex and Claude Code. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. It does not include the macOS-only Liquid Glass, Tools, or other providers.
+
+## Use the portable build
+
+1. Download **AI-Usages-Windows-x64.zip** from the Windows release and extract all files into a folder you plan to keep.
+2. Open **AI Usages.exe**. Closing the dashboard hides it by the clock, possibly behind the notification-area overflow arrow. Right-click its icon to open it or quit. No administrator install or automatic startup is needed.
+3. Codex reads quota from the installed Windows Codex CLI via its app-server. Use a ChatGPT sign-in with plan limits. The app does not start a Codex conversation or make an inference call.
+4. For Claude Code, click **Connect Claude Code**. Copy and merge the displayed statusLine entry into the user settings. If you already have a custom status line, don't overwrite it unless you want to replace it. Launch Claude Code normally and wait for it to report plan limits during regular use. The bridge saves only the 5-hour/7-day percentages, reset times and observation time. It does not read login tokens or Claude conversation files. Old observations expire after a day; a passed reset is shown as waiting for an update.
+
+This preview is not Authenticode signed; Windows SmartScreen may warn about the download. The release includes a SHA-256 checksum. Keep the bridge executable alongside the app. No account information is sent to an AI Usages server.
+
+- [Codex app-server protocol](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)
+- [Claude Code status-line setup](https://code.claude.com/docs/en/statusline)
+
+## Build and test
+
+From this directory, run `.\build.ps1` in PowerShell on an x64 Windows computer with .NET Framework 4.8 or later. Outputs are placed under `out`. Pass `-LiveCodex` to also validate quota using the locally installed and signed-in CLI. The default build uses synthetic data only.
