@@ -29,15 +29,24 @@ namespace AIUsages.Windows {
                 }
                 return;
             }
+            using (var activate = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\AIUsages.Windows.Reveal"))
             using (var single = new Mutex(false, "Local\\AIUsages.Windows.Tray")) {
                 bool owns;
                 try { owns = single.WaitOne(0); } catch (AbandonedMutexException) { owns = true; }
                 if (!owns) {
-                    MessageBox.Show("AI Usages is already open in the notification area by the clock.", "AI Usages");
+                    activate.Set();
                     return;
                 }
-                try { using (var form = new Dashboard(false)) Application.Run(form); }
-                finally { single.ReleaseMutex(); }
+                try {
+                    using (var form = new Dashboard(false)) {
+                        // Create the UI-thread handle before a second launch can queue work for it.
+                        var handle = form.Handle;
+                        var registration = ThreadPool.RegisterWaitForSingleObject(activate,
+                            delegate { form.RequestReveal(); }, null, Timeout.Infinite, false);
+                        try { Application.Run(form); }
+                        finally { registration.Unregister(null); }
+                    }
+                } finally { single.ReleaseMutex(); }
             }
         }
     }
@@ -158,7 +167,6 @@ namespace AIUsages.Windows {
                 else await RefreshHarness();
             };
             Shown += async delegate { if (!smoke) { timer.Start(); await RefreshQuotas(); } };
-            Resize += delegate { if (WindowState == FormWindowState.Minimized && !smoke) Hide(); };
             FormClosing += delegate(object sender, FormClosingEventArgs e) {
                 if (!smoke && !quitting && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
             };
@@ -226,8 +234,22 @@ namespace AIUsages.Windows {
             return new GlassButton(name, light) { Height = D(39), Anchor = AnchorStyles.Left,
                 Font = new Font("Segoe UI Semibold", 10), Margin = new Padding(0, 0, D(8), 0) };
         }
+        internal void RequestReveal() {
+            try {
+                BeginInvoke((MethodInvoker)delegate {
+                    if (!IsDisposed && !Disposing) Reveal();
+                });
+            } catch (InvalidOperationException) {
+                // The original window closed while another launcher was exiting.
+            }
+        }
         private async void Reveal() {
-            Show(); WindowState = FormWindowState.Normal; Activate();
+            WindowState = FormWindowState.Normal;
+            var visibleArea = Screen.FromRectangle(Bounds).WorkingArea;
+            if (!visibleArea.IntersectsWith(Bounds) || !visibleArea.Contains(new Point(Left + 30, Top + 12)))
+                Location = new Point(visibleArea.Left + Math.Max(0, (visibleArea.Width - Width) / 2),
+                    visibleArea.Top + Math.Max(0, (visibleArea.Height - Height) / 2));
+            Show(); WindowState = FormWindowState.Normal; BringToFront(); Activate();
             if (DateTime.UtcNow - lastAttempt >= TimeSpan.FromMinutes(5)) await RefreshQuotas();
             else { claudeLimits = Data.ReadClaude(Data.ClaudePath); PaintData(); await RefreshHarness(); }
         }

@@ -4,10 +4,10 @@ A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harn
 
 ## Install on Windows
 
-1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.4). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
+1. Download **AI-Usages-Windows-x64.zip** from the [Windows release](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.5). To verify the ZIP, compare its SHA-256 hash with the checksum file on the same release. In PowerShell: `Get-FileHash -Algorithm SHA256 .\AI-Usages-Windows-x64.zip`
 2. Right-click the ZIP, choose **Extract All**, and keep the extracted folder somewhere permanent. For a per-user install, you can use **%LOCALAPPDATA%\Programs\AI Usages Windows**. Keep **AI Usages.exe** and **ClaudeQuotaBridge.exe** together. Do not run the app from inside the ZIP.
 3. Open **AI Usages.exe**. To find it again quickly, create a shortcut to the executable. Press **Win+R**, enter **shell:programs**, then place the shortcut in that folder. Search **AI Usages** in Start.
-4. Closing the dashboard hides it in the notification area next to the clock, sometimes behind the **^** overflow arrow. Click the tray icon to reopen it. Right-click it and select **Quit** to exit. No admin rights or automatic startup are required.
+4. Minimizing keeps the dashboard in the taskbar. Closing moves it to the notification area by the clock. To reopen it, use the desktop or Start menu shortcut, run AI Usages.exe again, or click the tray icon. Right-click it and select **Quit** to exit. No admin rights or automatic startup are required.
 
 The Windows preview is unsigned, so SmartScreen may warn. Download only from the project’s GitHub release and verify the checksum if unsure. Do not turn off Windows security settings.
 
