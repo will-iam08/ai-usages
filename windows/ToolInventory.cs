@@ -17,6 +17,7 @@ namespace AIUsages.Windows {
             }
         }
         private static readonly Tool[] Known = {
+            new Tool("Hermes Agent", new[] {"hermes", "hermes-acp"}, "Hermes Agent", "Hermes Desktop"),
             new Tool("Claude Code", new[] {"claude"}, "Claude Code"),
             new Tool("Antigravity", new[] {"agy"}, "Antigravity", "Google Antigravity"),
             new Tool("DeepSeek Harness", new[] {"dsh", "deepseek-harness"}, "DeepSeek Harness"),

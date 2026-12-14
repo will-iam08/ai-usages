@@ -15,13 +15,17 @@ try {
         $svg = "..\AIUsage\Assets.xcassets\Provider$id.imageset\provider-$($id.ToLowerInvariant()).svg"
         "/resource:$svg,brand.$id"
     }
-    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe $brands /win32manifest:AIUsages.manifest "/win32icon:$out\AIUsages.ico" /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs PanelMaterial.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs
+    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:winexe $brands /win32manifest:AIUsages.manifest "/win32icon:$out\AIUsages.ico" /main:AIUsages.Windows.FloatingProgram $wpfRefs "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs Antigravity.cs FloatingDashboard.cs PanelMaterial.cs ToolInventory.cs MemoryPanel.cs PanelMotion.cs Hermes.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:exe "/out:$out\ClaudeQuotaBridge.exe" /r:System.Web.Extensions.dll Quota.cs ClaudeBridge.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:exe "/out:$out\Probe.exe" /r:System.Web.Extensions.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Probe.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & "$out\Probe.exe"
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    & $csc /nologo /codepage:65001 /optimize+ /platform:x64 /target:exe "/out:$out\HermesProbe.exe" ToolInventory.cs Hermes.cs HermesProbe.cs
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    & "$out\HermesProbe.exe"
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     if ($LiveCodex) {
         & "$out\Probe.exe" --live-codex

@@ -86,6 +86,8 @@ namespace AIUsages.Windows {
         private string codexStatus = "Checking the local Codex CLI";
         private string agyStatus = "Checking the local Antigravity CLI";
         private HarnessUsage harness;
+        private HermesUsage hermes;
+        private bool hermesReading, hermesTried;
         private List<string> detected = new List<string>();
 
         internal FloatingDashboard(bool test, bool? testLight) {
@@ -477,6 +479,55 @@ namespace AIUsages.Windows {
             }
             return tile;
         }
+        private void PaintHermes() {
+            var card = Section("Hermes Agent", "Local session");
+            if (hermes != null) {
+                card.Children.Add(Line(String.Format("{0:N0} tokens", hermes.Total), 17, Ink, true));
+                var line = Line(String.Format("Input {0:N0}  ·  Output {1:N0}  ·  Cache {2:N0}",
+                    hermes.Input, hermes.Output, hermes.Cache), 12, Quiet, false);
+                line.TextWrapping = TextWrapping.Wrap;
+                card.Children.Add(line);
+                var timing = Line(String.Format("Started {0:g}  ·  Read {1:t}  ·  Not a quota",
+                    hermes.StartedUtc.ToLocalTime(), hermes.ReadUtc.ToLocalTime()), 11, Quiet, false);
+                timing.TextWrapping = TextWrapping.Wrap;
+                card.Children.Add(timing);
+            } else {
+                var note = Line(hermesTried ?
+                    "No compatible local reading. Start a Hermes session, then try again." :
+                    "Read the newest session’s token counts and start time from local state.db. No messages or account quota.",
+                    12, Quiet, false);
+                note.TextWrapping = TextWrapping.Wrap;
+                card.Children.Add(note);
+            }
+            var actions = new StackPanel {Orientation = Orientation.Horizontal, Margin = new Thickness(0,8,0,0)};
+            var load = ActionButton(hermesReading ? "Reading..." : hermes == null ? "Read counts" : "Read again", 110, false);
+            load.IsEnabled = !hermesReading;
+            AutomationProperties.SetName(load, "Read token counts from the latest local Hermes session");
+            load.Click += async delegate {
+                if (test || hermesReading || exiting) return;
+                hermesReading = true;
+                load.IsEnabled = false; load.Content = "Reading...";
+                try {
+                    hermes = await Task.Run(() => HermesUsage.ReadLatest(HermesUsage.Home()));
+                    hermesTried = true;
+                } finally {
+                    hermesReading = false;
+                    if (!exiting) { providerView = null; PaintProviders(); }
+                }
+            };
+            actions.Children.Add(load);
+            if (hermes != null) {
+                var clear = ActionButton("Clear", 74, false);
+                clear.IsEnabled = !hermesReading;
+                AutomationProperties.SetName(clear, "Forget the displayed Hermes counts without changing Hermes");
+                clear.Click += delegate {
+                    if (hermesReading) return;
+                    hermes = null; hermesTried = false; providerView = null; PaintProviders();
+                };
+                actions.Children.Add(clear);
+            }
+            card.Children.Add(actions);
+        }
         private string ProviderViewKey() {
             long now=Quota.Now();
             var key=new StringBuilder(256).Append(used).Append('|').Append(codexStatus).Append('|').Append(agyStatus);
@@ -503,6 +554,7 @@ namespace AIUsages.Windows {
             QuotaSection("Claude Code", claude.Count > 0 ? "Local status line" : "Automatic detection", claude,
                 detected.Contains("Claude Code") ? "Detected. Waiting for a fresh status-line reading." : "Claude Code not detected on this PC.");
             QuotaSection("Antigravity", agy.Count > 0 ? "Official CLI" : "Automatic", agy, detected.Contains("Antigravity") && agyStatus != null && agyStatus.Contains("not detected") ? "Detected. The standalone usage CLI is unavailable." : agyStatus);
+            if (detected.Contains("Hermes Agent")) PaintHermes();
             var sample = Section("DeepSeek Harness", "Saved session");
             if (harness == null) {
                 var hint = Line(detected.Contains("DeepSeek Harness") ?
@@ -524,7 +576,7 @@ namespace AIUsages.Windows {
                 if (process != null) process.Dispose();
             });
             var extra=detected.Where(x => x != "Claude Code" && x != "Antigravity" && x != "DeepSeek Harness"
-                && x != "Devin").ToArray();
+                && x != "Devin" && x != "Hermes Agent").ToArray();
             if (extra.Length > 0) {
                 var inventory=Section("Also detected", "No quota reader");
                 var list=Line(String.Join("  •  ",extra), 12, Quiet, false);
@@ -668,6 +720,13 @@ namespace AIUsages.Windows {
                 name => name == "ollama" || name == "agy");
             if (!matches.SequenceEqual(new[] {"Antigravity","Cursor","Ollama"}))
                 throw new Exception("Local tool detection incorrectly inferred an unsupported app");
+            detected.Add("Hermes Agent"); PaintProviders();
+            if (VisualText(providers).Count(text => text.Contains("Hermes Agent")) != 1)
+                throw new Exception("Hermes duplicated or missing");
+            hermes = new HermesUsage { Input = 8, Output = 2, Cache = 1, Total = 11, StartedUtc=DateTime.UtcNow, ReadUtc=DateTime.UtcNow };
+            providerView=null; PaintProviders();
+            if (!VisualText(providers).Contains("11 tokens")) throw new Exception("Hermes session counters");
+            hermes=null; detected.Remove("Hermes Agent"); PaintProviders();
             var navigation = system; var action = refresh;
             SetSystemView(true);
             var ram = SystemMemory.Read();
