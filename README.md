@@ -15,7 +15,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-26%2B-0B7F86?logo=apple&logoColor=white" alt="Requires macOS 26 or later">
+  <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><b>Download for Mac</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a><br>
+  <sub>Apple Silicon · macOS 26 or later</sub>
 </p>
 
 <p align="center">
@@ -37,7 +39,18 @@ your tools already have, so there is nothing to set up.
 - **Light.** Measured under 1% CPU between refreshes. The panel is released as
   soon as it closes.
 - **Native.** SwiftUI and Liquid Glass in light and dark. There is no updater;
-  you rebuild it yourself.
+  download the new version when you want to update.
+
+## Install on Mac
+
+1. [Download the ZIP](https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip) and unzip it.
+2. Quit any running copy of AI Usages, then drag the extracted app to **Applications** and open it. Use your existing install location if you're replacing an older copy.
+
+This preview is ad hoc signed, not notarized. macOS may block it on first launch.
+See [Apple’s instructions for safely opening downloaded apps](https://support.apple.com/en-us/102445), or build from source below.
+
+**Windows and Intel Macs:** no build is available. The app uses the macOS menu
+bar, native Liquid Glass, and macOS-specific credential integrations.
 
 ## Fork notes
 
@@ -49,7 +62,7 @@ This is a fork of [burakgon/ai-usage-menubar](https://github.com/burakgon/ai-usa
 scripts/build_app.sh
 ```
 
-Builds with SwiftPM, packs `AI Usages.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usages first.
+Builds with SwiftPM, packs `AI Usages.app` (menu bar only, signed ad hoc, not notarized), checks it, and installs it to `~/Applications`. It never quits a running copy: quit AI Usages first. Pass `--package-only` to build the app without installing it.
 
 ### What changed from upstream
 

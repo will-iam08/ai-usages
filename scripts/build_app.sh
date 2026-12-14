@@ -1,10 +1,20 @@
 #!/bin/bash
 # Builds "AI Usages.app" from this package and installs it in ~/Applications.
 # Needs only the Command Line Tools: no Xcode, no Apple ID. The app is signed
-# ad hoc, so it runs on the Mac that built it.
+# ad hoc, not notarized. Pass --package-only to stage without installing.
 #
 # It never quits a running copy: quit AI Usages first, then run this.
 set -euo pipefail
+
+PACKAGE_ONLY=false
+if [ "${1:-}" = "--package-only" ]; then
+    PACKAGE_ONLY=true
+    shift
+fi
+if [ "$#" -ne 0 ]; then
+    echo "Usage: $0 [--package-only]" >&2
+    exit 2
+fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -24,7 +34,7 @@ pass() { echo "PASS: $*"; }
 
 # 1. Build for this Mac. Do not pass --arch: that switches SwiftPM to the
 #    Xcode build system, which the Command Line Tools do not include.
-swift build -c release
+swift build -c release --jobs 2
 BIN="$(swift build -c release --show-bin-path)/$EXECUTABLE"
 [ -x "$BIN" ] || fail "no executable at $BIN"
 
@@ -51,9 +61,9 @@ cat > "$PLIST" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.6.1</string>
+    <string>0.6.2</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>LSMinimumSystemVersion</key>
@@ -90,6 +100,8 @@ for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
+cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$APP/Contents/Resources/"
+
 # 6. Sign ad hoc, without the hardened runtime.
 codesign --force --sign - "$APP" >/dev/null 2>&1 || fail "codesign failed"
 
@@ -119,6 +131,11 @@ pass "11 provider icons"
 
 [ -s "$APP/Contents/Resources/AppIcon.icns" ] || fail "AppIcon.icns is missing"
 pass "AppIcon.icns present"
+
+if [ "$PACKAGE_ONLY" = "true" ]; then
+    echo "OK: $APP"
+    exit 0
+fi
 
 # 8. Install. A running copy is never quit: the person decides when.
 if pgrep -x "$EXECUTABLE" >/dev/null; then
