@@ -5,7 +5,26 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace AIUsages.Windows {
+    internal enum GlassLevel { Clear, Balanced, Frosted }
+    internal interface IGlassSurface {
+        void SetAppearance(bool light, GlassLevel level);
+    }
     internal static class Glass {
+        internal static GlassLevel ReadLevel() {
+            try {
+                var value = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\AI Usages", "WindowsGlass", 1);
+                if (value is int && (int)value >= 0 && (int)value <= 2) return (GlassLevel)(int)value;
+            } catch (System.Security.SecurityException) { }
+              catch (UnauthorizedAccessException) { }
+              catch (System.IO.IOException) { }
+            return GlassLevel.Balanced;
+        }
+        internal static void SaveLevel(GlassLevel level) {
+            try { Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\AI Usages", "WindowsGlass", (int)level); }
+            catch (System.Security.SecurityException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (System.IO.IOException) { }
+        }
         internal static bool Light {
             get {
                 return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(
@@ -50,15 +69,18 @@ namespace AIUsages.Windows {
                 bounds.Width * 1.36f, bounds.Height * .95f),
                 light ? Color.FromArgb(122, 189, 173, 237) : Color.FromArgb(101, 92, 64, 151));
         }
-        internal static void Surface(Graphics g, RectangleF rect, float radius, bool light, bool selected, float interactive) {
+        internal static void Surface(Graphics g, RectangleF rect, float radius, bool light, bool selected, float interactive, GlassLevel level = GlassLevel.Balanced) {
             if (rect.Width < 2 || rect.Height < 2) return;
             var state = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            int density = level == GlassLevel.Frosted ? (light ? 45 : 49) : level == GlassLevel.Clear ? -24 : 0;
+            int top = selected ? (light ? 220 : 148) : (light ? 121 : 40) + density;
+            int bottom = selected ? (light ? 182 : 89) : Math.Max(5, (light ? 55 : 14) + density);
             using (var shape = Round(rect, radius))
             using (var fill = new LinearGradientBrush(rect,
-                Color.FromArgb((selected ? (light ? 220 : 148) : (light ? 121 : 40)) + (int)(interactive * 29),
+                Color.FromArgb(top + (int)(interactive * 29),
                     selected ? (light ? Color.White : Color.FromArgb(85, 153, 225)) : Color.White),
-                Color.FromArgb(selected ? (light ? 182 : 89) : (light ? 55 : 14),
+                Color.FromArgb(bottom,
                     light ? (selected ? Color.FromArgb(82, 154, 238) : Color.White) :
                         (selected ? Color.FromArgb(57, 99, 177) : Color.White)), 115f))
             using (var edge = new LinearGradientBrush(rect,
@@ -88,9 +110,13 @@ namespace AIUsages.Windows {
         }
     }
 
-    internal sealed class GlassCanvas : TableLayoutPanel {
-        private readonly bool light;
+    internal sealed class GlassCanvas : TableLayoutPanel, IGlassSurface {
+        private bool light;
         private Bitmap backdrop;
+        public void SetAppearance(bool value, GlassLevel level) {
+            if (light != value && backdrop != null) { backdrop.Dispose(); backdrop = null; }
+            light = value; Invalidate();
+        }
         internal GlassCanvas(bool light) {
             this.light = light;
             DoubleBuffered = true;
@@ -111,23 +137,61 @@ namespace AIUsages.Windows {
             base.Dispose(disposing);
         }
     }
-    internal sealed class GlassGroup : TableLayoutPanel {
-        private readonly bool light;
+    internal sealed class GlassGroup : TableLayoutPanel, IGlassSurface {
+        private bool light;
+        private GlassLevel level = GlassLevel.Balanced;
+        private readonly Timer slide;
+        private readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
+        private float position, start, destination;
+
         internal GlassGroup(bool light) {
             this.light = light;
             DoubleBuffered = true;
             SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
             BackColor = Color.Transparent;
+            slide = new Timer { Interval = 15 };
+            slide.Tick += delegate {
+                float t = Math.Min(1f, clock.ElapsedMilliseconds / 160f);
+                if (!Glass.AnimationsEnabled() || SystemInformation.HighContrast || !Visible) t = 1;
+                float tail = 1 - t;
+                position = start + (destination - start) * (1 - tail * tail * tail);
+                if (t >= 1f) { slide.Stop(); clock.Stop(); }
+                Invalidate(true);
+            };
+        }
+        public void SetAppearance(bool value, GlassLevel density) {
+            light = value; level = density; Invalidate(true);
+        }
+        internal void SelectMode(bool used) {
+            float target = used ? 1f : 0f;
+            if (destination == target) return;
+            destination = target;
+            if (!Visible || !Glass.AnimationsEnabled() || SystemInformation.HighContrast) {
+                slide.Stop(); clock.Stop(); position = destination; Invalidate(true); return;
+            }
+            start = position; clock.Restart(); slide.Start();
         }
         protected override void OnPaintBackground(PaintEventArgs e) {
             base.OnPaintBackground(e);
-            if (!SystemInformation.HighContrast)
-                Glass.Surface(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Height / 2f, light, false, 0);
+            if (SystemInformation.HighContrast) return;
+            Glass.Surface(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), Height / 2f, light, false, 0, level);
+            float available = Math.Max(0, Width - Padding.Horizontal);
+            float cell = available / 2f;
+            Glass.Surface(e.Graphics, new RectangleF(Padding.Left + cell * position + 1, Padding.Top + 1,
+                cell - 3, Height - Padding.Vertical - 3), Height / 2f, light, true, 0, level);
+        }
+        protected override void Dispose(bool disposing) {
+            if (disposing && slide != null) slide.Dispose();
+            base.Dispose(disposing);
         }
     }
-    internal sealed class GlassCard : Panel {
-        private readonly bool light;
+    internal sealed class GlassCard : Panel, IGlassSurface {
+        private bool light;
         private readonly Color hue;
+        private GlassLevel level = GlassLevel.Balanced;
+        public void SetAppearance(bool value, GlassLevel density) {
+            light = value; level = density; Invalidate();
+        }
         internal GlassCard(bool light, Color hue) {
             this.light = light; this.hue = hue;
             DoubleBuffered = true;
@@ -138,16 +202,21 @@ namespace AIUsages.Windows {
             base.OnPaintBackground(e);
             if (SystemInformation.HighContrast || Width < 4 || Height < 4) return;
             float scale = e.Graphics.DpiX / 96f;
-            Glass.Surface(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 3), 23 * scale, light, false, 0);
+            Glass.Surface(e.Graphics, new RectangleF(1, 1, Width - 3, Height - 4), 23 * scale, light, false, 0, level);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var brush = new SolidBrush(hue))
                 e.Graphics.FillEllipse(brush, 16 * scale, 20 * scale, 8 * scale, 8 * scale);
         }
     }
 
-    internal sealed class GlassButton : Button {
-        private readonly bool light;
+    internal sealed class GlassButton : Button, IGlassSurface {
+        private bool light;
         private readonly Timer transition;
+        private GlassLevel level = GlassLevel.Balanced;
+        internal bool GroupMember { get; set; }
+        public void SetAppearance(bool value, GlassLevel density) {
+            light = value; level = density; Invalidate();
+        }
         private bool selected, hover, pressed;
         private float amount;
 
@@ -173,7 +242,7 @@ namespace AIUsages.Windows {
         }
         private void Animate() {
             if (!Glass.AnimationsEnabled() || SystemInformation.HighContrast) {
-                transition.Stop(); amount = 0; Invalidate();
+                transition.Stop(); amount = pressed ? .56f : 0f; Invalidate();
             } else transition.Start();
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Animate(); }
@@ -192,10 +261,10 @@ namespace AIUsages.Windows {
             if (SystemInformation.HighContrast) {
                 using (var bg = new SolidBrush(selected ? SystemColors.Highlight : SystemColors.Window)) g.FillRectangle(bg, area);
                 ControlPaint.DrawBorder(g, area, SystemColors.WindowText, ButtonBorderStyle.Solid);
-            } else {
+            } else if (!GroupMember || amount > 0f) {
                 float inset = 1 + amount * 1.6f;
                 Glass.Surface(g, new RectangleF(inset, inset, Width - 1 - 2 * inset, Height - 1 - 2 * inset),
-                    Height / 2f, light, selected, amount);
+                    Height / 2f, light, selected && !GroupMember, amount, level);
             }
             var ink = SystemInformation.HighContrast ?
                 (selected ? SystemColors.HighlightText : SystemColors.WindowText) : Glass.Ink(light);

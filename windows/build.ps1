@@ -6,7 +6,7 @@ $out = Join-Path $PSScriptRoot 'out'
 $null = New-Item -ItemType Directory -Path $out -Force
 Push-Location $PSScriptRoot
 try {
-    & $csc /nologo /optimize+ /platform:x64 /target:winexe "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs
+    & $csc /nologo /optimize+ /platform:x64 /target:winexe /win32manifest:AIUsages.manifest "/out:$out\AI Usages.exe" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Runtime.Serialization.dll /r:System.Xml.dll Quota.cs Codex.cs Harness.cs Glass.cs Tray.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $csc /nologo /optimize+ /platform:x64 /target:exe "/out:$out\ClaudeQuotaBridge.exe" /r:System.Web.Extensions.dll Quota.cs ClaudeBridge.cs
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -24,5 +24,5 @@ try {
     }
     $smoke = Start-Process -FilePath "$out\AI Usages.exe" -ArgumentList '--smoke-test' -WindowStyle Hidden -Wait -PassThru
     if ($smoke.ExitCode) { exit $smoke.ExitCode }
-    Write-Output 'PASS: Windows Forms dashboard, left/used buttons, and tray menu smoke test.'
+    Write-Output 'PASS: Windows dashboard, tray, theme layouts, quota countdown, glass levels, and pin smoke test.'
 } finally { Pop-Location }

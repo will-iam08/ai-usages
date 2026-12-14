@@ -1,6 +1,6 @@
 # AI Usages for Windows
 
-A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. The dashboard follows the Windows app theme and uses a Liquid Glass-inspired material drawn inside the app, with a high-contrast fallback and reduced-motion support for the controls. It does not apply desktop refraction or use the native Apple material. The macOS Tools panel and additional providers are not included.
+A native Windows notification-area app for Codex, Claude Code, and DeepSeek Harness. This preview supports x64 Windows 11 with .NET Framework 4.8 or later; it was tested on Windows 11 x64. The dashboard follows the Windows app theme, opting for a system-color fallback with Windows Contrast themes. It uses a Liquid Glass-inspired material drawn inside the app and respects the Windows animation setting. It does not apply desktop refraction or use the native Apple material. The macOS Tools panel and additional providers are not included.
 
 ## Use the portable build
 
@@ -15,6 +15,12 @@ This preview is not Authenticode signed; Windows SmartScreen may warn about the 
 
 - [Codex app-server protocol](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)
 - [Claude Code status-line setup](https://code.claude.com/docs/en/statusline)
+
+## Dashboard controls
+
+- **Glass**: choose Clear, Balanced, or Frosted. The choice is saved on this PC. The desktop and other windows are never captured.
+- **Pin / Unpin**: temporarily keep the dashboard above other apps until you unpin it or quit.
+- **Left / Used**: compare the same Codex and Claude Code percentages. The reset countdown appears next to each valid quota; hover over the card text to see the exact local reset times. Harness still shows its saved-checkpoint time, not a quota reset.
 
 ## Build and test
 

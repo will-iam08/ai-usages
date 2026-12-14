@@ -15,8 +15,8 @@
 
 <p align="center">
   <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><img src="docs/images/download-button.png" width="259" alt="Download for Mac (Apple silicon, macOS 26 or later, ZIP)"></a>
-  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.3/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 3, ZIP)"></a><br>
-  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 3</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
+  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.4/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 4, ZIP)"></a><br>
+  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 4</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
 </p>
 
 <p align="center">
@@ -52,13 +52,13 @@ Intel Macs are not supported.
 
 ## Windows preview
 
-[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.3/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
+[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.4/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
 
-The glass-inspired dashboard has translucent-looking cards and animated controls. It follows the Windows light or dark app theme on launch; the material is rendered inside the app, not desktop blur.
+The glass-inspired dashboard has translucent-looking cards and animated controls. Choose Clear, Balanced, or Frosted; pin the window on top; and see when Codex and Claude Code reset. Hover over the quota details for exact local reset times. The material is rendered inside the app, not desktop blur.
 
 <p align="center">
   <img src="docs/images/windows-preview.png" width="404" alt="Windows demo with 65% of the Codex session and 80% of the Claude Code session left. DeepSeek Harness shows 12,840 tokens in the latest saved session."><br>
-  <sub>Windows 11 · Preview 3 · Synthetic demo data · <a href="docs/images/windows-preview-light.png">Light appearance</a></sub>
+  <sub>Windows 11 · Preview 4 · Synthetic demo data · <a href="docs/images/windows-preview-light.png">Light appearance</a></sub>
 </p>
 
 **Try it from the tray.** Close the dashboard, then click its icon by the clock to bring it back. Switch from **Left** to **Used**. In the example above, Codex changes from **65% left** to **35% used**. The reset time and the **12,840** saved Harness tokens stay the same.
@@ -69,7 +69,7 @@ The glass-inspired dashboard has translucent-looking cards and animated controls
 | **Claude Code** | Choose **Connect Claude Code** for the optional status line setup. Once Claude reports usage, the dashboard shows five-hour and weekly limits. |
 | **DeepSeek Harness** | See input, output, and cache tokens from the latest saved session, plus the last prompt’s context when available. These counts aren’t a quota or a balance. |
 
-The Windows preview is unsigned. SmartScreen may show a warning. [Setup and troubleshooting](windows/README.md) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.3)
+The Windows preview is unsigned. SmartScreen may show a warning. [Setup and troubleshooting](windows/README.md) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.4)
 
 ## Fork notes
 
