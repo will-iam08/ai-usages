@@ -38,7 +38,9 @@ namespace AIUsages.Windows {
         private readonly ContextMenuStrip trayMenu;
         private readonly Timer timer;
         private readonly Button refresh, left, used;
-        private readonly Label codex, claude;
+        private readonly Label codex, claude, harness;
+        private HarnessUsage harnessUsage;
+        private bool harnessBusy;
         private bool quitting, busy, showingUsed;
         private DateTime lastAttempt;
         private List<Quota> codexLimits = new List<Quota>(), claudeLimits = new List<Quota>();
@@ -54,18 +56,19 @@ namespace AIUsages.Windows {
             Text = "AI Usages";
             Icon = SystemIcons.Application;
             AutoScaleMode = AutoScaleMode.Dpi;
-            Size = new Size(492, 525);
-            MinimumSize = new Size(440, 485);
+            Size = new Size(510, 665);
+            MinimumSize = new Size(455, 610);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Canvas; ForeColor = Ink; Font = new Font("Segoe UI", 10);
             KeyPreview = true;
             KeyDown += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Escape && !smoke) Hide(); };
 
-            var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 5, Dock = DockStyle.Fill, Padding = new Padding(18) };
+            var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 6, Dock = DockStyle.Fill, Padding = new Padding(18) };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 65));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
 
@@ -81,14 +84,15 @@ namespace AIUsages.Windows {
             layout.Controls.Add(header, 0, 0);
 
             codex = AddCard(layout, "Codex", 1); claude = AddCard(layout, "Claude Code", 2);
+            harness = AddCard(layout, "DeepSeek Harness", 3);
             var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = false, Padding = new Padding(0, 7, 0, 0) };
             refresh = ButtonFor("Refresh"); refresh.Width = 100;
             refresh.Click += async delegate { await RefreshQuotas(); };
             var setup = ButtonFor("Connect Claude Code"); setup.Width = 166;
             setup.Click += delegate { ClaudeHelp(); };
-            actions.Controls.Add(refresh); actions.Controls.Add(setup); layout.Controls.Add(actions, 0, 3);
+            actions.Controls.Add(refresh); actions.Controls.Add(setup); layout.Controls.Add(actions, 0, 4);
             layout.Controls.Add(new Label { Dock = DockStyle.Fill, AutoEllipsis = true, ForeColor = Muted,
-                Text = "Windows preview  |  No usage data sent by this app" }, 0, 4);
+                Text = "Windows preview  |  No usage data sent by this app" }, 0, 5);
             Controls.Add(layout);
 
             trayMenu = new ContextMenuStrip();
@@ -101,6 +105,7 @@ namespace AIUsages.Windows {
                 if (!Visible) return;
                 claudeLimits = Data.ReadClaude(Data.ClaudePath); PaintData();
                 if (DateTime.UtcNow - lastAttempt >= TimeSpan.FromMinutes(5)) await RefreshQuotas();
+                else await RefreshHarness();
             };
             Shown += async delegate { if (!smoke) { timer.Start(); await RefreshQuotas(); } };
             Resize += delegate { if (WindowState == FormWindowState.Minimized && !smoke) Hide(); };
@@ -128,7 +133,7 @@ namespace AIUsages.Windows {
         private async void Reveal() {
             Show(); WindowState = FormWindowState.Normal; Activate();
             if (DateTime.UtcNow - lastAttempt >= TimeSpan.FromMinutes(5)) await RefreshQuotas();
-            else { claudeLimits = Data.ReadClaude(Data.ClaudePath); PaintData(); }
+            else { claudeLimits = Data.ReadClaude(Data.ClaudePath); PaintData(); await RefreshHarness(); }
         }
         private void ShowMode(bool value) {
             showingUsed = value;
@@ -143,6 +148,7 @@ namespace AIUsages.Windows {
             if (busy || smoke) return;
             busy = true; lastAttempt = DateTime.UtcNow; refresh.Enabled = false; refresh.Text = "Refreshing";
             claudeLimits = Data.ReadClaude(Data.ClaudePath); PaintData();
+            var harnessRead = RefreshHarness();
             try {
                 var executable = Codex.Find();
                 if (executable == null) {
@@ -160,10 +166,32 @@ namespace AIUsages.Windows {
                 busy = false;
                 if (!IsDisposed) { refresh.Enabled = true; refresh.Text = "Refresh"; PaintData(); }
             }
+            await harnessRead;
+        }
+        private async Task RefreshHarness() {
+            if (smoke || harnessBusy) return;
+            harnessBusy = true;
+            try { harnessUsage = await Task.Run(() => HarnessUsage.ReadLatest(HarnessUsage.Home())); }
+            finally {
+                harnessBusy = false;
+                if (!IsDisposed) PaintData();
+            }
         }
         private void PaintData() {
             codex.Text = Summary(codexLimits, codexMessage, showingUsed);
             claude.Text = Summary(claudeLimits, "No recent reading. Connect the Claude Code status line.", showingUsed);
+            harness.Text = HarnessSummary(harnessUsage);
+        }
+        private static string HarnessSummary(HarnessUsage usage) {
+            if (usage == null) return "No local checkpoint with token usage yet. Use DeepSeek Harness normally, then refresh.";
+            var rows = new List<string> {
+                String.Format("Latest recorded session   |   {0:N0} tokens", usage.Total),
+                String.Format("Input {0:N0}   |   Output {1:N0}   |   Cache {2:N0}", usage.Input, usage.Output, usage.Cached + usage.Written)
+            };
+            if (usage.Prompt >= 0 && usage.Capacity > 0)
+                rows.Add(String.Format("Last prompt: {0:N0} / {1:N0} context tokens", usage.Prompt, usage.Capacity));
+            rows.Add("Saved " + usage.UpdatedUtc.ToLocalTime().ToString("g"));
+            return String.Join(Environment.NewLine, rows);
         }
         private static string Summary(List<Quota> limits, string empty, bool used) {
             var now = Quota.Now();
@@ -199,10 +227,14 @@ namespace AIUsages.Windows {
         public void VerifySmoke() {
             codexLimits.Add(new Quota { Name = "Session", Used = 35, Reset = Quota.Now() + 400 });
             claudeLimits.Add(new Quota { Name = "Weekly", Used = 20, Reset = Quota.Now() + 800 });
+            harnessUsage = new HarnessUsage { Input = 90, Output = 5, Cached = 4, Written = 1,
+                Prompt = 20, Capacity = 50, UpdatedUtc = DateTime.UtcNow };
             PaintData();
+            if (!harness.Text.Contains("100 tokens") || !harness.Text.Contains("20 / 50")) throw new Exception("Harness dashboard");
             if (!codex.Text.Contains("65% left") || !claude.Text.Contains("80% left")) throw new Exception("Left view");
             used.PerformClick(); Application.DoEvents();
             if (!codex.Text.Contains("35% used") || !claude.Text.Contains("20% used")) throw new Exception("Used view");
+            if (!harness.Text.Contains("100 tokens") || harness.Text.Contains("% used")) throw new Exception("Harness is not a quota");
             if (trayMenu.Items.Count != 2) throw new Exception("Tray actions");
         }
         protected override void Dispose(bool disposing) {

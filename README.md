@@ -49,7 +49,7 @@ your tools already have, so there is nothing to set up.
 This preview is ad hoc signed, not notarized. macOS may block it on first launch.
 See [Apple’s instructions for safely opening downloaded apps](https://support.apple.com/en-us/102445), or build from source below.
 
-**On Windows 11 x64?** [Download the Windows preview](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.1/AI-Usages-Windows-x64.zip) for Codex and Claude Code. See [Windows setup](windows/README.md).
+**On Windows 11 x64?** [Download the Windows preview](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.2/AI-Usages-Windows-x64.zip) for Codex, Claude Code, and DeepSeek Harness. See [Windows setup](windows/README.md).
 Intel Macs are not supported.
 
 ## Fork notes

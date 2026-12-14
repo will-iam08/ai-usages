@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 namespace AIUsages.Windows {
     internal static class Probe {
         private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -11,6 +12,13 @@ namespace AIUsages.Windows {
                 Console.WriteLine("PASS: live Windows Codex quota; values not printed.");
                 return 0;
             }
+            if (Array.IndexOf(args, "--live-harness") >= 0) {
+                var live = HarnessUsage.ReadLatest(HarnessUsage.Home());
+                Check(live != null && live.Total > 0, "No compatible Harness checkpoint with token usage");
+                Console.WriteLine("PASS: real local Harness checkpoint; private values not printed.");
+                return 0;
+            }
+            HarnessTests();
             long now = Quota.Now();
             var data = Data.Json(Data.Encode(new { secret = "fixture-only", cwd = "should-not-persist", rate_limits = new {
                 five_hour = new { used_percentage = 25.5, resets_at = now + 125 },
@@ -41,6 +49,23 @@ namespace AIUsages.Windows {
             }
             Console.WriteLine("PASS: both provider schemas, invalid/missing data, private field filtering, atomic writes, stale/future/malformed cache.");
             return 0;
+        }
+        private static void HarnessTests() {
+            const string json = "{\"version\":7,\"record\":{\"rows\":{\"tokenUsage\":{\"ver\":2,\"val\":{\"totals\":{\"uncachedInputTokens\":90,\"outputTokens\":5,\"cacheReadTokens\":4,\"cacheWriteTokens\":1}}},\"contextPressure\":{\"ver\":6,\"val\":{\"pressureTokens\":20,\"contextWindow\":50}},\"unrelated\":{\"pressureTokens\":999}}}}";
+            HarnessUsage sample;
+            using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(json))) sample = HarnessUsage.Parse(bytes);
+            Check(sample != null && sample.Total == 100 && sample.Prompt == 20 && sample.Capacity == 50, "Harness buckets and context");
+            using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(json.Replace("\"version\":7", "\"version\":99"))))
+                Check(HarnessUsage.Parse(bytes) == null, "Unsupported checkpoint version");
+            using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(json.Replace("\"outputTokens\":5", "\"outputTokens\":\"5\""))))
+                Check(HarnessUsage.Parse(bytes) == null, "Non-numeric checkpoint field");
+            using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(json.Replace("\"ver\":6", "\"ver\":20")))) {
+                sample = HarnessUsage.Parse(bytes);
+                Check(sample != null && sample.Total == 100 && sample.Capacity == 0, "Unknown context version doesn't hide valid usage");
+            }
+            using (var bytes = new MemoryStream(Encoding.UTF8.GetBytes(json.Substring(0, json.Length - 5))))
+                Check(HarnessUsage.Parse(bytes) == null, "Malformed checkpoint");
+            Console.WriteLine("PASS: Harness totals, context, version gating, malformed input, and numeric validation.");
         }
     }
 }
