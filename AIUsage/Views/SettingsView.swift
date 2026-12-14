@@ -12,23 +12,6 @@ enum SettingsDestination: Hashable {
     }
 }
 
-enum SettingsTabMotion {
-    static let duration: TimeInterval = 0.22
-    static let entranceOffset: CGFloat = 11
-    static let entranceOpacity = 0.74
-
-    static func animates(
-        from current: SettingsDestination, to next: SettingsDestination, reduceMotion: Bool
-    ) -> Bool {
-        current != next && !reduceMotion
-    }
-}
-
-private struct SettingsDetailMotionFrame {
-    var horizontalOffset: CGFloat = 0
-    var opacity = 1.0
-}
-
 struct SettingsView: View {
     @Bindable var store: UsageStore
     @Bindable var preferences: AppPreferences
@@ -37,7 +20,6 @@ struct SettingsView: View {
     var showDashboard: @MainActor () -> Void = {}
 
     @State private var destination: SettingsDestination = .general
-    @Namespace private var selectionHighlight
     @State private var rowFrames: [ProviderID: CGRect] = [:]
     @State private var draggingProvider: ProviderID?
     @State private var dragTarget: ProviderID?
@@ -92,35 +74,14 @@ struct SettingsView: View {
         .onChange(of: visibleProviders) { _, providers in destination = destination.validated(in: providers) }
     }
 
-    @ViewBuilder
     private var detailPane: some View {
-        let page = ScrollView {
+        ScrollView {
             detail
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(17)
         }
         .scrollBounceBehavior(.basedOnSize)
-        // Each page starts at the top. The animator belongs to the stable
-        // viewport above it, not the page whose identity just changed.
         .id(destination)
-
-        if reduceMotion {
-            page
-        } else {
-            page.keyframeAnimator(initialValue: SettingsDetailMotionFrame(), trigger: destination) { view, frame in
-                view.opacity(frame.opacity)
-                    .offset(x: frame.horizontalOffset)
-            } keyframes: { _ in
-                KeyframeTrack(\.horizontalOffset) {
-                    LinearKeyframe(SettingsTabMotion.entranceOffset, duration: 0)
-                    CubicKeyframe(0, duration: SettingsTabMotion.duration)
-                }
-                KeyframeTrack(\.opacity) {
-                    LinearKeyframe(SettingsTabMotion.entranceOpacity, duration: 0)
-                    CubicKeyframe(1, duration: SettingsTabMotion.duration)
-                }
-            }
-        }
     }
 
     private var header: some View {
@@ -190,14 +151,9 @@ struct SettingsView: View {
     ) -> some View {
         HStack(spacing: 0) {
             Button {
-                guard destination != item else { return }
-                if SettingsTabMotion.animates(from: destination, to: item, reduceMotion: reduceMotion) {
-                    withAnimation(.smooth(duration: SettingsTabMotion.duration, extraBounce: 0)) {
-                        destination = item
-                    }
-                } else {
-                    destination = item
-                }
+                // Do not animate the destination transaction: replacing the detail
+                // page can pass non-finite bounds to the persistent glass controls.
+                destination = item
             } label: {
                 HStack(spacing: 8) {
                     if let icon {
@@ -218,17 +174,12 @@ struct SettingsView: View {
             accessory()
         }
         .background {
-            if destination == item {
-                let highlight = RoundedRectangle(cornerRadius: 9)
-                    .fill(Color.accentColor.opacity(0.22))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                if reduceMotion {
-                    highlight
-                } else {
-                    highlight.matchedGeometryEffect(id: "selected-category", in: selectionHighlight)
-                }
-            }
+            RoundedRectangle(cornerRadius: 9)
+                .fill(Color.accentColor.opacity(0.22))
+                .opacity(destination == item ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: destination == item)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
