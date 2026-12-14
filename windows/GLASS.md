@@ -10,3 +10,9 @@ AI Usages uses a rounded, per-pixel transparent WPF window. The panel and contro
 - The [MIT-licensed WPF Liquid Glass demo](https://github.com/dragosniamtu/WPF-Liquid-Glass-Effect) uses a shader and window or desktop capture. We reviewed it as a reference, not a dependency. AI Usages does not use its capture or shader code.
 
 See [testing](TESTING.md) for reproducible checks.
+
+## What a refraction prototype proved
+
+A separate experiment on Windows bent lines in an app-owned synthetic backdrop while keeping the text on a different layer. More than 21,000 pixels changed within its lens, and none outside. Changing the synthetic scene changed the result. This was an experiment, not the material shipped in AI Usages.
+
+[CreateHostBackdropBrush](https://learn.microsoft.com/en-us/uwp/api/windows.ui.composition.compositor.createhostbackdropbrush) lets the system compositor sample the host backdrop without giving the app the image. On the MSI, the public compositor accepted Gaussian blur, grayscale, and saturation but rejected the Direct2D displacement effect ID. [Microsoft's Win2D effect table](https://microsoft.github.io/Win2D/WinUI3/html/N_Microsoft_Graphics_Canvas_Effects.htm) documents displacement and custom pixel shaders as unavailable in Composition. This does not rule out lensing an app-owned image. It does rule out shipping the attempted desktop path as native refraction. AI Usages still does not read or record the desktop.
