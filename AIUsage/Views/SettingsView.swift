@@ -1,6 +1,16 @@
 import AppKit
 import SwiftUI
 
+enum SettingsDestination: Hashable {
+    case general
+    case provider(ProviderID)
+
+    func validated(in providers: [ProviderID]) -> Self {
+        if case let .provider(id) = self, !providers.contains(id) { return .general }
+        return self
+    }
+}
+
 struct SettingsView: View {
     @Bindable var store: UsageStore
     @Bindable var preferences: AppPreferences
@@ -8,29 +18,41 @@ struct SettingsView: View {
     var sharing: UsageSharingController?
     var showDashboard: @MainActor () -> Void = {}
 
+    @State private var destination: SettingsDestination = .general
     @State private var rowFrames: [ProviderID: CGRect] = [:]
     @State private var draggingProvider: ProviderID?
+    @State private var dragTarget: ProviderID?
 
     @Environment(\.openURL) private var openURL
     @GlassAccessibility private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var solid: Bool {
-        reduceTransparency
+    private var visibleProviders: [ProviderID] {
+        preferences.providerOrder.filter { store.states[$0]?.isToolInstalled != false }
     }
 
     var body: some View {
-        GlassEffectContainer(spacing: 10) {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                generalSection
-                providersSection
-                footer
+        VStack(spacing: 0) {
+            header
+            Divider()
+            HStack(spacing: 0) {
+                sidebar
+                    .frame(width: 160)
+                Divider()
+                ScrollView {
+                    detail
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(17)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .id(destination)
             }
+            .frame(height: 400)
+            Divider()
+            footer
         }
-        .padding(20)
         .frame(width: MenuBarPanelRoute.settings.width, alignment: .top)
-        .panelBackground(solid: solid, level: preferences.liquidGlassLevel)
+        .panelBackground(solid: reduceTransparency, level: preferences.liquidGlassLevel)
         .onAppear {
             store.setTrackedProviders(preferences.trackedProviderIDs)
             store.setRefreshInterval(preferences.refreshInterval)
@@ -39,335 +61,218 @@ struct SettingsView: View {
         .onChange(of: preferences.refreshInterval) { _, interval in
             store.setRefreshInterval(interval)
         }
+        .onChange(of: visibleProviders) { _, providers in destination = destination.validated(in: providers) }
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            Button(action: showDashboard) {
-                Label("Usage", systemImage: "chevron.left")
-            }
-            .glassButtonStyle(solid: solid)
-            .controlSize(.small)
-            .help("Back to usage")
-            .accessibilityHint("Shows the usage dashboard")
-
+            Button(action: showDashboard) { Label("Usage", systemImage: "chevron.left") }
+                .glassButtonStyle(solid: reduceTransparency)
+                .help("Back to usage")
             Text("Settings")
                 .font(.title3.weight(.semibold))
-
+                .accessibilityAddTraits(.isHeader)
             Spacer()
         }
+        .padding(.horizontal, 20)
+        .frame(height: 54)
     }
 
-    private var providersSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader(
-                title: "Providers",
-                systemImage: "switch.2",
-                detail: "Choose what to track and what appears in the menu bar."
-            )
+    private var sidebar: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                destinationRow(.general, title: "General", icon: "gearshape") {
+                    EmptyView()
+                }
+                Text("Providers")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 9)
+                    .padding(.top, 11)
+                    .accessibilityAddTraits(.isHeader)
 
-            VStack(spacing: 0) {
-                ProviderSettingsHeader()
-
-                Divider()
-
-                providerRows
+                if visibleProviders.isEmpty {
+                    Text("No tools detected")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 9)
+                }
+                ForEach(visibleProviders, id: \.self) { provider in
+                    destinationRow(.provider(provider), title: provider.displayName, icon: nil) {
+                        providerGrip(provider)
+                    }
+                    .overlay(alignment: .top) {
+                        if dragTarget == provider {
+                            Capsule().fill(.tint).frame(height: 2)
+                                .padding(.horizontal, 5)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named("settings-source-list"))
+                    } action: { rowFrames[provider] = $0 }
+                }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 4)
-            .glassGroup(
-                RoundedRectangle(cornerRadius: GlassCorners.groupRadius, style: .continuous),
-                solid: solid
-            )
+            .padding(.horizontal, 8)
+            .padding(.vertical, 11)
+            .coordinateSpace(.named("settings-source-list"))
         }
+        .scrollIndicators(.never)
+        .background(.primary.opacity(0.035))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Settings categories")
     }
 
-    /// Tools that aren't installed are left out, which keeps the panel short.
-    /// With nearly every tool installed the list scrolls instead of pushing
-    /// the panel past the bottom of a 1440x900 display.
-    @ViewBuilder
-    private var providerRows: some View {
-        let descriptors = preferences.providerOrder
-            .filter { store.states[$0]?.isToolInstalled != false }
-            .map(\.descriptor)
-
-        if descriptors.isEmpty {
-            Text("None of the supported tools are installed on this Mac.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-        } else {
-            ScrollView {
-                providerRowsContent(descriptors)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            // Shrinks to the rows when they fit, and scrolls past the cap.
-            .frame(maxHeight: Self.providerRowsMaxHeight)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    static let providerRowsMaxHeight: CGFloat = 440
-
-    private func providerRowsContent(
-        _ descriptors: [ProviderDescriptor]
+    private func destinationRow<Accessory: View>(
+        _ item: SettingsDestination, title: String, icon: String?, @ViewBuilder accessory: () -> Accessory
     ) -> some View {
-        let listedIDs = descriptors.map(\.id)
-        return VStack(spacing: 0) {
-            ForEach(descriptors) { descriptor in
-                let availableItems = store.availableMenuBarItems(
-                    for: descriptor.id
-                )
-                ProviderSettingsRow(
-                    descriptor: descriptor,
-                    state: store.states[descriptor.id],
-                    isTracking: preferences.isTracking(descriptor.id),
-                    isVisible:
-                        preferences.isProviderShownInMenuBar(descriptor.id),
-                    selectedMetrics: Set(
-                        preferences.selectedMenuBarMetrics(
-                            for: descriptor.id
-                        )
-                    ),
-                    availableItems: availableItems,
-                    setTracking: { enabled in
-                        preferences.setTracking(
-                            enabled,
-                            for: descriptor.id
-                        )
-                        store.setTrackedProviders(
-                            preferences.trackedProviderIDs
-                        )
-                    },
-                    setVisible: { enabled in
-                        preferences.setMenuBarVisibility(
-                            enabled,
-                            for: descriptor.id,
-                            availableItems: availableItems
-                        )
-                    },
-                    setMetric: { item, enabled in
-                        preferences.setMenuBarMetric(
-                            enabled,
-                            item: item,
-                            availableItems: availableItems
-                        )
-                    },
-                    isDragging: draggingProvider == descriptor.id,
-                    reportFrame: { rowFrames[descriptor.id] = $0 },
-                    dragChanged: {
-                        handleDrag(of: descriptor.id, at: $0, order: listedIDs)
-                    },
-                    dragEnded: { draggingProvider = nil },
-                    move: { offset in
-                        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-                            preferences.moveProvider(
-                                descriptor.id,
-                                by: offset,
-                                within: listedIDs
-                            )
-                        }
-                    },
-                    rowsSpace: Self.rowsSpace
-                )
-
-                if descriptor.id != descriptors.last?.id {
-                    Divider()
+        HStack(spacing: 0) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { destination = item }
+            } label: {
+                HStack(spacing: 8) {
+                    if let icon {
+                        Image(systemName: icon).frame(width: 15)
+                    } else if case let .provider(id) = item {
+                        ProviderIcon(provider: id, size: 15).frame(width: 15)
+                    }
+                    Text(title).font(.callout).lineLimit(1)
+                    Spacer(minLength: 0)
                 }
+                .padding(.leading, 9)
+                .padding(.trailing, 4)
+                .frame(minHeight: 33)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(TactileButtonStyle())
+            .accessibilityAddTraits(destination == item ? .isSelected : [])
+            accessory()
         }
-        .coordinateSpace(.named(Self.rowsSpace))
-    }
-
-    private static let rowsSpace = "providerRows"
-
-    /// Live reorder: the dragged provider takes the place of the row the
-    /// pointer has moved past.
-    private func handleDrag(
-        of provider: ProviderID,
-        at point: CGPoint,
-        order: [ProviderID]
-    ) {
-        draggingProvider = provider
-        guard let target = ProviderRowDrag.target(
-            of: provider,
-            at: point.y,
-            order: order,
-            frames: rowFrames
-        ) else { return }
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
-            preferences.moveProvider(provider, to: target)
+        .background {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(destination == item ? Color.accentColor.opacity(0.21) : .clear)
         }
     }
 
-    private var generalSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("General")
-                .font(.headline)
-
-            Grid(
-                alignment: .leading,
-                horizontalSpacing: 18,
-                verticalSpacing: 11
-            ) {
-                // Numbers and Refresh share a row so the panel still opens in
-                // full below the menu bar of a 1440x900 display.
-                GridRow {
-                    Text("Numbers")
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 10) {
-                        Picker("Numbers", selection: $preferences.usageDisplayMode) {
-                            ForEach(UsageDisplayMode.allCases) { mode in
-                                Text(mode.title)
-                                    .tag(mode)
+    private func providerGrip(_ provider: ProviderID) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            .frame(width: 23, height: 33)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("settings-source-list"))
+                    .onChanged { gesture in
+                        draggingProvider = provider
+                        dragTarget = ProviderRowDrag.target(of: provider, at: gesture.location.y,
+                                                            order: visibleProviders, frames: rowFrames)
+                    }
+                    .onEnded { _ in
+                        if let target = dragTarget {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                                preferences.moveProvider(provider, to: target)
                             }
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(width: 130)
-                        .nativeControlFeedback(preferences.usageDisplayMode)
-
-                        // Grid measures cells against a narrower width than
-                        // they get, which would squeeze this label away.
-                        Text("Refresh")
-                            .foregroundStyle(.secondary)
-                            .fixedSize()
-                            .padding(.leading, 18)
-
-                        Picker("Refresh", selection: $preferences.refreshInterval) {
-                            ForEach(RefreshIntervalOption.allCases) { option in
-                                Text(option.title)
-                                    .tag(option)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 180, alignment: .leading)
-                        .nativeControlFeedback(preferences.refreshInterval)
+                        draggingProvider = nil
+                        dragTarget = nil
                     }
-                }
+            )
+            .nativeControlFeedback(draggingProvider == provider, motion: .slider)
+            .pointerStyle(draggingProvider == provider ? .grabActive : .grabIdle)
+            .help("Drag to reorder \(provider.displayName)")
+            .accessibilityLabel("Reorder \(provider.displayName)")
+            .accessibilityAction(named: "Move Up") { preferences.moveProvider(provider, by: -1, within: visibleProviders) }
+            .accessibilityAction(named: "Move Down") { preferences.moveProvider(provider, by: 1, within: visibleProviders) }
+    }
 
-                GridRow(alignment: .top) {
-                    Text("Liquid Glass")
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 12) {
-                            Slider(
-                                value: Binding(
-                                    get: { preferences.liquidGlassLevel.sliderPosition },
-                                    set: { preferences.liquidGlassLevel = LiquidGlassLevel(sliderPosition: $0) }
-                                ),
-                                in: LiquidGlassLevel.sliderRange,
-                                step: 1,
-                                label: { Text("Liquid Glass opacity") },
-                                tick: { SliderTick($0) }
-                            )
-                                .labelsHidden()
-                                .accessibilityValue(preferences.liquidGlassLevel.title)
-                                .help("Adjust how much of the window behind the panel shows through.")
-                                .disabled(reduceTransparency)
-                                .frame(width: 186)
-                                .nativeControlFeedback(preferences.liquidGlassLevel, motion: .slider)
-                            Text(preferences.liquidGlassLevel.title)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 72, alignment: .leading)
-                                .contentTransition(reduceMotion ? .identity : .opacity)
-                                .animation(
-                                    reduceMotion ? nil : .easeOut(duration: 0.16),
-                                    value: preferences.liquidGlassLevel
-                                )
-                                .accessibilityHidden(true)
-                        }
-                        if reduceTransparency {
-                            Text("Reduce Transparency is on in System Settings.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                GridRow(alignment: .top) {
-                    Text("Startup")
-                        .foregroundStyle(.secondary)
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle(
-                            "Launch at Login",
-                            isOn: Binding(
-                                get: { launchAtLogin.isEnabled },
-                                set: { launchAtLogin.setEnabled($0) }
-                            )
-                        )
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .nativeControlFeedback(launchAtLogin.isEnabled)
-
-                        if launchAtLogin.requiresApproval {
-                            Text("Approval needed in System Settings")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                        } else if let error = launchAtLogin.errorMessage {
-                            Text(error)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                        }
-                    }
-                }
-
-                GridRow {
-                    Text("Sharing")
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 10) {
-                        Toggle(
-                            "Share with other apps",
-                            isOn: $preferences.isUsageSharingEnabled
-                        )
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
-                        .fixedSize()
-                        .nativeControlFeedback(preferences.isUsageSharingEnabled)
-                        .help("Saves your limits to a file that terminals and widgets can read. It never holds a sign-in token.")
-
-                        sharingDetail
-                    }
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassGroup(
-                RoundedRectangle(cornerRadius: GlassCorners.groupRadius, style: .continuous),
-                solid: solid
+    @ViewBuilder private var detail: some View {
+        switch destination {
+        case .general: general
+        case let .provider(id):
+            ProviderDetail(
+                store: store, preferences: preferences, id: id
             )
         }
     }
 
-    /// Stays on the toggle's line: the panel has no height to spare.
-    @ViewBuilder
-    private var sharingDetail: some View {
+    private var general: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("General", detail: "Control how usage appears on this Mac.")
+            SettingLine("Numbers") {
+                Picker("Numbers", selection: $preferences.usageDisplayMode) {
+                    ForEach(UsageDisplayMode.allCases) { mode in Text(mode.title).tag(mode) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 116)
+                .nativeControlFeedback(preferences.usageDisplayMode)
+            }
+            Divider()
+            SettingLine("Refresh") {
+                Picker("Refresh", selection: $preferences.refreshInterval) {
+                    ForEach(RefreshIntervalOption.allCases) { option in Text(option.title).tag(option) }
+                }
+                .labelsHidden().frame(width: 145)
+                .nativeControlFeedback(preferences.refreshInterval)
+            }
+            Divider()
+            SettingLine("Liquid Glass") {
+                VStack(alignment: .trailing, spacing: 3) {
+                    Slider(value: Binding(
+                        get: { preferences.liquidGlassLevel.sliderPosition },
+                        set: { preferences.liquidGlassLevel = LiquidGlassLevel(sliderPosition: $0) }
+                    ), in: LiquidGlassLevel.sliderRange, step: 1,
+                           label: { Text("Liquid Glass opacity") }, tick: { SliderTick($0) })
+                    .labelsHidden().frame(width: 145)
+                    .accessibilityValue(preferences.liquidGlassLevel.title)
+                    .nativeControlFeedback(preferences.liquidGlassLevel, motion: .slider)
+                    .disabled(reduceTransparency)
+                    Text(reduceTransparency ? "Reduce Transparency is on" : preferences.liquidGlassLevel.title)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .contentTransition(reduceMotion ? .identity : .opacity)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.16),
+                                   value: preferences.liquidGlassLevel)
+                        .accessibilityHidden(!reduceTransparency)
+                }
+            }
+            Divider()
+            SettingLine("Launch at Login") {
+                Toggle("Launch at Login", isOn: Binding(
+                    get: { launchAtLogin.isEnabled },
+                    set: { launchAtLogin.setEnabled($0) }
+                ))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .nativeControlFeedback(launchAtLogin.isEnabled)
+            }
+            if launchAtLogin.requiresApproval || launchAtLogin.errorMessage != nil {
+                Text(launchAtLogin.errorMessage ?? "Approval needed in System Settings.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            SettingLine("Share with other apps") {
+                Toggle("Share with other apps", isOn: $preferences.isUsageSharingEnabled)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .nativeControlFeedback(preferences.isUsageSharingEnabled)
+            }
+            sharingDetail
+        }
+    }
+
+    @ViewBuilder private var sharingDetail: some View {
         if let failure = sharing?.failure {
             Label(failure.summary, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
-                .lineLimit(1)
+                .font(.caption).foregroundStyle(.orange)
                 .help(failure.reason)
         } else {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Shares limits, not sign-in tokens.").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
                 if preferences.isUsageSharingEnabled, let sharing {
-                    Button("Show File") {
-                        Self.reveal(sharing.fileURL)
-                    }
-                    .buttonStyle(TactileButtonStyle(presentation: .link))
-                    .help(sharing.fileURL.path)
+                    Button("Show File") { Self.reveal(sharing.fileURL) }
+                        .buttonStyle(TactileButtonStyle(presentation: .link))
                 }
-
                 actionLink("Learn More", to: AppLinks.sharingGuide)
             }
             .font(.caption)
-            .fixedSize()
         }
     }
 
@@ -375,10 +280,8 @@ struct SettingsView: View {
         if FileManager.default.fileExists(atPath: url.path) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } else {
-            let folder = url.deletingLastPathComponent()
-            if FileManager.default.fileExists(atPath: folder.path) {
-                NSWorkspace.shared.open(folder)
-            }
+            let parent = url.deletingLastPathComponent()
+            if FileManager.default.fileExists(atPath: parent.path) { NSWorkspace.shared.open(parent) }
         }
     }
 
@@ -389,232 +292,127 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
-            actionLink("Star on GitHub", to: AppLinks.repository)
-
+        HStack {
+            actionLink("Project on GitHub", to: AppLinks.repository)
             Spacer()
-
-            Button("Quit \(AIUsageBrand.name)") {
-                NSApplication.shared.terminate(nil)
-            }
-            .glassButtonStyle(solid: solid)
-        }
-        .controlSize(.small)
-        .padding(.top, 2)
-    }
-
-    private func sectionHeader(
-        title: String,
-        systemImage: String,
-        detail: String
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Label(title, systemImage: systemImage)
-                .font(.headline)
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Spacer()
-        }
-    }
-}
-
-private struct ProviderSettingsHeader: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            Text("Provider")
-                .frame(width: 130, alignment: .leading)
-            Text("Track")
-                .frame(width: 44)
-            Label("Menu Bar", systemImage: "menubar.rectangle")
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Quit \(AIUsageBrand.name)") { NSApplication.shared.terminate(nil) }
+                .glassButtonStyle(solid: reduceTransparency)
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 7)
+        .padding(.horizontal, 20)
+        .frame(height: 43)
     }
 }
 
-private struct ProviderSettingsRow: View {
-    let descriptor: ProviderDescriptor
-    let state: ProviderState?
-    let isTracking: Bool
-    let isVisible: Bool
-    let selectedMetrics: Set<MenuBarMetricID>
-    let availableItems: [MenuBarItemID]
-    let setTracking: (Bool) -> Void
-    let setVisible: (Bool) -> Void
-    let setMetric: (MenuBarItemID, Bool) -> Void
-    let isDragging: Bool
-    let reportFrame: (CGRect) -> Void
-    let dragChanged: (CGPoint) -> Void
-    let dragEnded: () -> Void
-    let move: (Int) -> Void
-    let rowsSpace: String
+private struct SettingLine<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            HStack(spacing: 8) {
-                ProviderIcon(provider: descriptor.id, size: 22)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(descriptor.displayName)
-                        .font(.body.weight(.medium))
-
-                    if isTracking {
-                        ProviderStatusView(state: state)
-                    } else {
-                        Label("Off", systemImage: "pause.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .frame(width: 130, alignment: .leading)
-
-            Toggle(
-                "Track \(descriptor.displayName)",
-                isOn: Binding(
-                    get: { isTracking },
-                    set: { enabled in setTracking(enabled) }
-                )
-            )
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .frame(width: 44)
-            .nativeControlFeedback(isTracking)
-            .accessibilityLabel("Track \(descriptor.displayName)")
-
-            HStack(spacing: 8) {
-                Toggle(
-                    "Show \(descriptor.displayName) in Menu Bar",
-                    isOn: Binding(
-                        get: { isVisible },
-                        set: { enabled in setVisible(enabled) }
-                    )
-                )
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .frame(width: 44)
-                .nativeControlFeedback(isVisible)
-                .disabled(!isTracking || (!isVisible && !canEnableMenuBar))
-                .help(
-                    isVisible
-                        ? "Hide \(descriptor.displayName) from the menu bar"
-                        : "Show \(descriptor.displayName) in the menu bar"
-                )
-
-                Divider()
-                    .frame(height: 20)
-
-                menuBarMetrics
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            dragHandle
+        HStack(spacing: 10) {
+            Text(title).font(.callout)
+                .layoutPriority(1)
+                .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            content
         }
-        .padding(.vertical, 9)
-        .background(
-            isDragging ? Color.accentColor.opacity(0.12) : .clear,
-            in: .rect(cornerRadius: 8)
-        )
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .named(rowsSpace))
-        } action: {
-            reportFrame($0)
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var dragHandle: some View {
-        Image(systemName: "line.3.horizontal")
-            .foregroundStyle(.secondary)
-            .frame(width: 20, height: 28)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(
-                    minimumDistance: 2,
-                    coordinateSpace: .named(rowsSpace)
-                )
-                .onChanged { dragChanged($0.location) }
-                .onEnded { _ in dragEnded() }
-            )
-            .pointerStyle(isDragging ? .grabActive : .grabIdle)
-            .nativeControlFeedback(isDragging, motion: .slider)
-            .help("Drag to reorder \(descriptor.displayName)")
-            .accessibilityLabel("Reorder \(descriptor.displayName)")
-            .accessibilityAction(named: "Move Up") { move(-1) }
-            .accessibilityAction(named: "Move Down") { move(1) }
-    }
-
-    @ViewBuilder
-    private var menuBarMetrics: some View {
-        if availableItems.isEmpty {
-            Text(emptyMetricsMessage)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        } else {
-            WrappingHStack(spacing: 8, lineSpacing: 4) {
-                ForEach(availableItems) { item in
-                    Toggle(
-                        item.metric.title,
-                        isOn: Binding(
-                            get: {
-                                selectedMetrics.contains(item.metric)
-                            },
-                            set: { enabled in
-                                setMetric(item, enabled)
-                            }
-                        )
-                    )
-                    .font(.caption)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .nativeControlFeedback(selectedMetrics.contains(item.metric))
-                    .disabled(!isTracking || !isVisible)
-                    .help(
-                        enabledMetricHelp(
-                            item.metric,
-                            isSelected:
-                                selectedMetrics.contains(item.metric)
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    private var canEnableMenuBar: Bool {
-        !selectedMetrics.isEmpty || !availableItems.isEmpty
-    }
-
-    private var emptyMetricsMessage: String {
-        if state?.isRefreshing == true {
-            return "Loading available metrics…"
-        }
-        if state?.failure?.kind == .authentication {
-            return "Log in to choose metrics"
-        }
-        if let failure = state?.failure, failure.kind == .loginExpired {
-            return failure.message
-        }
-        return "No usage metrics returned"
-    }
-
-    private func enabledMetricHelp(
-        _ metric: MenuBarMetricID,
-        isSelected: Bool
-    ) -> String {
-        isSelected
-            ? "Hide \(metric.title) for \(descriptor.displayName)"
-            : "Show \(metric.title) for \(descriptor.displayName)"
+        .frame(minHeight: 31)
     }
 }
 
+private func sectionTitle(_ title: String, detail: String) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        Text(detail).font(.caption).foregroundStyle(.secondary)
+    }
+    .padding(.bottom, 4)
+}
+
+private struct ProviderDetail: View {
+    @Bindable var store: UsageStore
+    @Bindable var preferences: AppPreferences
+    let id: ProviderID
+
+    private var state: ProviderState? { store.states[id] }
+    private var tracking: Bool { preferences.isTracking(id) }
+    private var visible: Bool { preferences.isProviderShownInMenuBar(id) }
+    private var metrics: [MenuBarItemID] { store.availableMenuBarItems(for: id) }
+    private var selected: [MenuBarMetricID] { preferences.selectedMenuBarMetrics(for: id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                ProviderIcon(provider: id, size: 27)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(id.displayName).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    if tracking {
+                        ProviderStatusView(state: state)
+                    } else {
+                        Text("Not tracked").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 6)
+
+            SettingLine("Track usage") {
+                Toggle("Track \(id.displayName)", isOn: Binding(
+                    get: { tracking },
+                    set: { enabled in
+                        preferences.setTracking(enabled, for: id)
+                        store.setTrackedProviders(preferences.trackedProviderIDs)
+                    }
+                ))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .nativeControlFeedback(tracking)
+            }
+            Divider()
+            SettingLine("Show in menu bar") {
+                Toggle("Show \(id.displayName) in menu bar", isOn: Binding(
+                    get: { visible },
+                    set: { preferences.setMenuBarVisibility($0, for: id, availableItems: metrics) }
+                ))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .nativeControlFeedback(visible)
+                .disabled(!tracking || (!visible && selected.isEmpty && metrics.isEmpty))
+            }
+            Divider()
+            if tracking && visible && !metrics.isEmpty {
+                Text("Metrics shown in the menu bar").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(metrics) { item in
+                        Toggle(item.metric.title, isOn: Binding(
+                            get: { selected.contains(item.metric) },
+                            set: { preferences.setMenuBarMetric($0, item: item, availableItems: metrics) }
+                        ))
+                        .toggleStyle(.checkbox).controlSize(.small)
+                        .nativeControlFeedback(selected.contains(item.metric))
+                        .padding(.vertical, 3)
+                    }
+                }
+            } else {
+                Text(metricsHint).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var metricsHint: String {
+        if !tracking { return "Turn on Track usage to start reading this tool’s limits." }
+        if metrics.isEmpty {
+            if state?.isRefreshing == true { return "Loading available metrics…" }
+            if let failure = state?.failure { return failure.message }
+            return "No usage metrics returned yet."
+        }
+        return "Turn on Show in menu bar to choose which metrics appear."
+    }
+}
 /// Where a dragged provider row belongs.
 enum ProviderRowDrag {
     /// The provider whose place the dragged row takes, or `nil` to stay.
