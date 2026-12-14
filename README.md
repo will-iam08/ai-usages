@@ -8,16 +8,15 @@
 <h1 align="center">AI Usages</h1>
 
 <p align="center">
-  <b>Every AI coding limit, right in your menu bar.</b><br>
-  See how much of Claude Code, Codex, Cursor, Antigravity, GitHub Copilot,<br>
-  Devin, Grok, Kiro, Z.ai, Command Code, and Token Harbor you have left,<br>
-  and when it resets.
+  <b>Check your AI coding limits without leaving your editor.</b><br>
+  On Mac, see what’s left across 11 tools from the menu bar.<br>
+  On Windows, check Codex, Claude Code, and DeepSeek Harness from the system tray.
 </p>
 
 <p align="center">
-  <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><b>Download for Mac</b></a>
-  &nbsp;·&nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a><br>
-  <sub>Apple Silicon · macOS 26 or later</sub>
+  <a href="https://github.com/will-iam08/ai-usages/releases/latest/download/AI-Usages-macOS-arm64.zip"><img src="docs/images/download-button.png" width="259" alt="Download for Mac (Apple silicon, macOS 26 or later, ZIP)"></a>
+  <a href="https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.2/AI-Usages-Windows-x64.zip"><img src="docs/images/download-windows.svg" width="259" alt="Download for Windows 11 x64 (Preview 2, ZIP)"></a><br>
+  <sub><a href="#install-on-mac">macOS 26+ · Apple silicon</a> &nbsp; / &nbsp; <a href="#windows-preview">Windows 11 x64 · Preview 2</a> &nbsp; / &nbsp; <a href="https://github.com/will-iam08/ai-usages/releases">Release notes</a></sub>
 </p>
 
 <p align="center">
@@ -27,7 +26,7 @@
   </picture>
 </p>
 
-Coding agents stop mid-task when a limit runs out. AI Usages keeps the numbers
+Coding agents stop mid-task when a limit runs out. On Mac, AI Usages keeps the numbers
 one glance away: what's left of every session and weekly limit, when each one
 resets, and how many banked resets you can still spend. It reuses the logins
 your tools already have, so there is nothing to set up.
@@ -49,8 +48,26 @@ your tools already have, so there is nothing to set up.
 This preview is ad hoc signed, not notarized. macOS may block it on first launch.
 See [Apple’s instructions for safely opening downloaded apps](https://support.apple.com/en-us/102445), or build from source below.
 
-**On Windows 11 x64?** [Download the Windows preview](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.2/AI-Usages-Windows-x64.zip) for Codex, Claude Code, and DeepSeek Harness. See [Windows setup](windows/README.md).
 Intel Macs are not supported.
+
+## Windows preview
+
+[Download the portable ZIP](https://github.com/will-iam08/ai-usages/releases/download/v0.1.0-windows.2/AI-Usages-Windows-x64.zip) for Windows 11 x64 with .NET Framework 4.8 or later. Extract the whole folder, then open **AI Usages.exe**. No installer or administrator access required.
+
+<p align="center">
+  <img src="docs/images/windows-preview.png" width="404" alt="Windows demo with 65% of the Codex session and 80% of the Claude Code session left. DeepSeek Harness shows 12,840 tokens in the latest saved session."><br>
+  <sub>Windows 11 · Preview 2 · Synthetic demo data</sub>
+</p>
+
+**Try it from the tray.** Close the dashboard, then click its icon by the clock to bring it back. Switch from **Left** to **Used**. In the example above, Codex changes from **65% left** to **35% used**. The reset time and the **12,840** saved Harness tokens stay the same.
+
+| Tool | What to look for |
+| --- | --- |
+| **Codex** | Sign in to the Codex CLI with ChatGPT, then click **Refresh** to check session and weekly limits. |
+| **Claude Code** | Choose **Connect Claude Code** for the optional status line setup. Once Claude reports usage, the dashboard shows five-hour and weekly limits. |
+| **DeepSeek Harness** | See input, output, and cache tokens from the latest saved session, plus the last prompt’s context when available. These counts aren’t a quota or a balance. |
+
+The Windows preview is unsigned. SmartScreen may show a warning. [Setup and troubleshooting](windows/README.md) · [Release notes and SHA-256 checksum](https://github.com/will-iam08/ai-usages/releases/tag/v0.1.0-windows.2)
 
 ## Fork notes
 
@@ -199,8 +216,8 @@ The exact provider contracts are documented in
 
 ## Install
 
-There is no download: build it yourself with `scripts/build_app.sh` (see
-[Fork notes](#fork-notes)). It needs macOS 26 on Apple silicon and the Xcode
+Download [AI Usages for Mac](#install-on-mac) or the [Windows preview](#windows-preview).
+To build the Mac app yourself, run `scripts/build_app.sh` (see [Fork notes](#fork-notes)). It needs macOS 26 on Apple silicon and the Xcode
 Command Line Tools. The app is signed ad hoc, lives in the menu bar (no Dock
 icon), and never updates itself.
 
